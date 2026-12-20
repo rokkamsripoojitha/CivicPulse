@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { isDemoModeActive } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/constants';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageSwitcher, ThemeToggle } from '@/components/common/Controls';
@@ -28,7 +29,7 @@ import { cn, getInitials } from '@/lib/utils';
 
 export const AuthorityLayout: React.FC = () => {
   const { user, logout } = useAuth();
-  const { complaints, resolutionEvidence } = useData();
+  const { complaints, resolutionEvidence, realtimeConnected } = useData();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
@@ -198,9 +199,29 @@ export const AuthorityLayout: React.FC = () => {
             </form>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Live Hyderabad Ops
+            <span
+              className={cn(
+                'hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium',
+                isDemoModeActive
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
+              )}
+            >
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  isDemoModeActive
+                    ? 'bg-amber-500'
+                    : realtimeConnected
+                      ? 'bg-emerald-500 animate-pulse'
+                      : 'bg-emerald-500'
+                )}
+              />
+              {isDemoModeActive
+                ? 'Demo · Hyderabad'
+                : realtimeConnected
+                  ? 'Live Supabase · Realtime'
+                  : 'Live Supabase'}
             </span>
             <LanguageSwitcher className="hidden md:inline-flex" />
             <NotificationsPopover

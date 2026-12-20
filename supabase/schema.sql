@@ -337,20 +337,48 @@ FOR EACH ROW EXECUTE FUNCTION public.prevent_role_self_escalation();
 
 -- Auto-create citizen profile on auth.users signup (never allows authority self-assign)
 CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_lang public.supported_language := 'en'::public.supported_language;
+  v_full_name TEXT;
+  v_phone TEXT;
+  v_locality TEXT;
 BEGIN
-  INSERT INTO public.profiles (id, email, full_name, role, preferred_language)
+  BEGIN
+    IF (NEW.raw_user_meta_data->>'preferred_language') IN ('en', 'hi', 'te') THEN
+      v_lang := (NEW.raw_user_meta_data->>'preferred_language')::public.supported_language;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    v_lang := 'en'::public.supported_language;
+  END;
+
+  v_full_name := COALESCE(
+    NULLIF(pg_catalog.btrim(NEW.raw_user_meta_data->>'full_name'), ''),
+    NULLIF(pg_catalog.split_part(COALESCE(NEW.email, ''), '@', 1), ''),
+    'Citizen'
+  );
+  v_phone := NULLIF(pg_catalog.btrim(NEW.raw_user_meta_data->>'phone'), '');
+  v_locality := NULLIF(pg_catalog.btrim(NEW.raw_user_meta_data->>'locality'), '');
+
+  INSERT INTO public.profiles (id, email, full_name, phone, locality, role, department_id, preferred_language)
   VALUES (
     NEW.id,
     NEW.email,
-    COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
-    'citizen',
-    COALESCE((NEW.raw_user_meta_data->>'preferred_language')::supported_language, 'en')
+    v_full_name,
+    v_phone,
+    v_locality,
+    'citizen'::public.user_role,
+    NULL,
+    v_lang
   )
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created

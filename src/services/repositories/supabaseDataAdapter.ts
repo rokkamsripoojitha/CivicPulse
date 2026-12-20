@@ -8,8 +8,8 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const SIGNED_URL_TTL_SECONDS = 3600;
 
 /** Convert dataURL to Blob and validate MIME type & 5 MB size limit strictly */
-export function dataUrlToValidatedBlob(dataUrl: string): { blob: Blob; ext: string; mime: string } {
-  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+export function dataUrlToValidatedBlob(dataUrl: string): { blob: Blob; ext: string; mime: string; sizeBytes: number } {
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s);
   if (!match) {
     throw new Error('Only JPG, PNG, and WebP images are permitted for upload.');
   }
@@ -17,14 +17,52 @@ export function dataUrlToValidatedBlob(dataUrl: string): { blob: Blob; ext: stri
   if (!ALLOWED_IMAGE_MIME.has(mime)) {
     throw new Error(`Unsupported image type: ${mime}`);
   }
-  const binary = atob(match[2]);
+  const cleaned = match[2].replace(/\s+/g, '');
+  if (!cleaned || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+    throw new Error('Invalid image encoding.');
+  }
+  const binary = atob(cleaned);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  if (bytes.byteLength === 0) {
+    throw new Error('Image file is empty.');
+  }
   if (bytes.byteLength > MAX_UPLOAD_BYTES) {
     throw new Error('Image exceeds the 5 MB upload limit.');
   }
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-  return { blob: new Blob([bytes], { type: mime }), ext, mime };
+  return { blob: new Blob([bytes], { type: mime }), ext, mime, sizeBytes: bytes.byteLength };
+}
+
+export interface UploadedImageInfo {
+  path: string;
+  mimeType: string | null;
+  fileSizeBytes: number | null;
+}
+
+/** Validate optional image metadata strictly before persisting into complaint_images */
+export function validateComplaintImageMetadata(
+  mimeType?: string | null,
+  fileSizeBytes?: number | null
+): { mime_type: string | null; file_size_bytes: number | null } {
+  let validMime: string | null = null;
+  if (mimeType !== undefined && mimeType !== null) {
+    const normalized = mimeType.trim().toLowerCase();
+    if (!ALLOWED_IMAGE_MIME.has(normalized)) {
+      throw new Error('Only image/jpeg, image/png, and image/webp metadata are permitted.');
+    }
+    validMime = normalized;
+  }
+
+  let validSize: number | null = null;
+  if (fileSizeBytes !== undefined && fileSizeBytes !== null) {
+    if (!Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0 || fileSizeBytes > MAX_UPLOAD_BYTES) {
+      throw new Error('Image file size metadata must be between 1 byte and 5 MB.');
+    }
+    validSize = fileSizeBytes;
+  }
+
+  return { mime_type: validMime, file_size_bytes: validSize };
 }
 
 /**
@@ -60,9 +98,11 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
     bucket: 'complaint-images' | 'resolution-evidence',
     userId: string,
     imageUrl: string
-  ): Promise<string> {
-    if (!imageUrl.startsWith('data:')) return imageUrl; // Static asset path
-    const { blob, ext, mime } = dataUrlToValidatedBlob(imageUrl);
+  ): Promise<UploadedImageInfo> {
+    if (!imageUrl.startsWith('data:')) {
+      return { path: imageUrl, mimeType: null, fileSizeBytes: null }; // Static asset path
+    }
+    const { blob, ext, mime, sizeBytes } = dataUrlToValidatedBlob(imageUrl);
     const filename = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const { error } = await client.storage
       .from(bucket)
@@ -70,7 +110,7 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
     if (error) {
       throw new Error(`Storage upload failed: ${error.message}`);
     }
-    return filename;
+    return { path: filename, mimeType: mime, fileSizeBytes: sizeBytes };
   }
 
   function mapComplaintRow(row: Record<string, any>, signedImage: string, isPublicView = false): Complaint {
@@ -231,7 +271,8 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
     },
 
     async createComplaint(actor: Profile, input: CreateComplaintInput): Promise<Complaint> {
-      const storagePath = await uploadImageToBucket('complaint-images', actor.id, input.image_url);
+      const uploaded = await uploadImageToBucket('complaint-images', actor.id, input.image_url);
+      const imageMeta = validateComplaintImageMetadata(uploaded.mimeType, uploaded.fileSizeBytes);
       const { data: existingData } = await client.from('public_complaints_view').select('*');
       const existing: Complaint[] = (existingData ?? []).map((r: any) => mapComplaintRow(r, '', true));
       const dupes = detectDuplicates({
@@ -261,6 +302,9 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
         .limit(1)
         .maybeSingle();
 
+      // NOTE: Initial complaint_status_history rows ('submitted' + 'ai_analyzed') are created
+      // atomically in PostgreSQL by trg_record_initial_complaint_status (Phase 3d migration)
+      // to guarantee zero duplicate history entries and transactional consistency.
       const { data, error } = await client
         .from('complaints')
         .insert({
@@ -287,7 +331,7 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
           affected_estimate: input.affected_estimate ?? 40,
           ai_confidence: input.ai_confidence ?? null,
           ai_provider: input.ai_provider,
-          primary_image_path: storagePath,
+          primary_image_path: uploaded.path,
           is_duplicate_flagged: dupes.length > 0 && dupes[0].matchScore >= 60,
           duplicate_of_id: dupes.length > 0 && dupes[0].matchScore >= 60 ? dupes[0].complaintId : null,
         })
@@ -296,14 +340,19 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
 
       if (error || !data) throw new Error(error?.message || 'Failed to save complaint.');
 
-      await client.from('complaint_images').insert({
+      const { error: imgError } = await client.from('complaint_images').insert({
         complaint_id: data.id,
-        image_url: storagePath,
+        image_url: uploaded.path,
         image_type: 'initial',
+        mime_type: imageMeta.mime_type,
+        file_size_bytes: imageMeta.file_size_bytes,
         uploaded_by: actor.id,
       });
+      if (imgError) {
+        console.warn('[CivicPulse] complaint_images metadata insert failed:', imgError.code || 'unknown');
+      }
 
-      const signed = await resolveSignedUrl('complaint-images', storagePath);
+      const signed = await resolveSignedUrl('complaint-images', uploaded.path);
       return mapComplaintRow(data, signed, false);
     },
 
@@ -317,10 +366,9 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
     },
 
     async restoreComplaint(_actor: Profile, complaintId: string) {
-      const { error } = await client
-        .from('complaints')
-        .update({ status: 'under_review' })
-        .eq('id', complaintId);
+      const { error } = await client.rpc('restore_complaint_secure', {
+        p_complaint_id: complaintId,
+      });
       if (error) throw new Error(error.message);
     },
 
@@ -416,6 +464,16 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
         })
         .eq('id', complaintId);
       if (error) throw new Error(error.message);
+
+      await client.from('audit_logs').insert({
+        actor_id: actor.id,
+        actor_name: actor.full_name,
+        actor_role: actor.role,
+        action: 'OVERRIDE_PRIORITY',
+        entity_type: 'complaint',
+        entity_id: complaintId,
+        details: `Overrode priority score to ${clamped} (${level}): ${reason.trim()}`,
+      });
     },
 
     async submitEvidence(actor, complaintId, afterImageUrl, workerNotes) {
@@ -426,7 +484,18 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
         .single();
       if (!cmp) throw new Error('Complaint not found.');
 
-      const afterPath = await uploadImageToBucket('resolution-evidence', actor.id, afterImageUrl);
+      const { data: workerRow } = await client
+        .from('workers')
+        .select('id')
+        .eq('profile_id', actor.id)
+        .maybeSingle();
+      const targetWorkerId = workerRow?.id || cmp.assigned_worker_id;
+      if (!targetWorkerId) {
+        throw new Error('A provisioned field worker record is required before submitting repair evidence.');
+      }
+
+      const uploadedAfter = await uploadImageToBucket('resolution-evidence', actor.id, afterImageUrl);
+      const afterPath = uploadedAfter.path;
       const beforeSigned = await resolveSignedUrl('complaint-images', cmp.primary_image_path);
       const aiCheck = await verifyResolutionImages({
         beforeUrl: beforeSigned,
@@ -436,15 +505,9 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
         workerNotes,
       });
 
-      const { data: workerRow } = await client
-        .from('workers')
-        .select('id')
-        .eq('profile_id', actor.id)
-        .maybeSingle();
-
       const { error } = await client.from('resolution_evidence').insert({
         complaint_id: complaintId,
-        worker_id: workerRow?.id || cmp.assigned_worker_id,
+        worker_id: targetWorkerId,
         worker_name: actor.full_name,
         before_image_url: cmp.primary_image_path,
         before_image_path: cmp.primary_image_path,
@@ -460,6 +523,12 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
       });
       if (error) throw new Error(error.message);
       await client.from('complaints').update({ status: 'resolution_submitted' }).eq('id', complaintId);
+      await client.from('complaint_status_history').insert({
+        complaint_id: complaintId,
+        status: 'resolution_submitted',
+        note: `After-repair evidence submitted by ${actor.full_name} (AI check: ${aiCheck.assessmentStatus.replace(/_/g, ' ')}, provider: ${aiCheck.provider}).`,
+        changed_by: actor.id,
+      });
     },
 
     async reviewEvidence(_actor, evidenceId, decision, comments) {
@@ -473,7 +542,7 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
 
     async submitFeedback(actor, complaintId, payload) {
       const evidencePath = payload.evidenceImageUrl
-        ? await uploadImageToBucket('complaint-images', actor.id, payload.evidenceImageUrl)
+        ? (await uploadImageToBucket('complaint-images', actor.id, payload.evidenceImageUrl)).path
         : null;
       const { error } = await client.rpc('submit_feedback_secure', {
         p_complaint_id: complaintId,
@@ -505,7 +574,13 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
     },
 
     async addWorker(_actor, payload) {
+      if (!payload.profile_id) {
+        throw new Error(
+          'In live Supabase mode, field workers must first be created in Authentication → Users and linked via their profile UUID.'
+        );
+      }
       const { error } = await client.from('workers').insert({
+        profile_id: payload.profile_id,
         department_id: payload.department_id,
         designation: payload.designation,
         zone: payload.zone,

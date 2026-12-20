@@ -7,6 +7,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {
     exclude: ['**/node_modules/**', '**/dist/**', '**/tests/e2e/**'],
+    env: {
+      VITE_DATA_MODE: 'demo',
+    },
   },
   resolve: {
     alias: {

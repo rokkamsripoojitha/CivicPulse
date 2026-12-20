@@ -66,7 +66,7 @@ export const ResolutionVerification: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-20">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
@@ -182,14 +182,26 @@ export const ResolutionVerification: React.FC = () => {
                   <div className="lg:col-span-6 flex flex-col justify-between space-y-4">
                     <div className="space-y-3">
                       <div className={cn('rounded-xl border p-3.5 text-xs space-y-1', statusBanner)}>
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px]">
                             <Sparkles className="w-3.5 h-3.5" />
                             AI Check: {ev.ai_assessment_status.replace(/_/g, ' ')}
                           </span>
-                          <span className="font-mono font-bold tabular-nums">
-                            {Math.round(ev.ai_confidence * 100)}% est.
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={cn(
+                                'rounded-full px-2 py-0.5 text-[10px] font-semibold border',
+                                ev.ai_provider === 'gemini_edge'
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
+                                  : 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300'
+                              )}
+                            >
+                              {ev.ai_provider === 'gemini_edge' ? 'Gemini Edge' : 'Local Fallback'}
+                            </span>
+                            <span className="font-mono font-bold tabular-nums">
+                              {Math.round(ev.ai_confidence * 100)}% est.
+                            </span>
+                          </div>
                         </div>
                         <p className="leading-relaxed">{ev.ai_summary}</p>
                       </div>

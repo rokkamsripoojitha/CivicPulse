@@ -1,5 +1,14 @@
 import type { IssueCategory, IssueSeverity, PriorityFactor, SupportedLanguage } from './database';
 
+export type AiFallbackReason =
+  | 'edge_ai_disabled'
+  | 'timeout'
+  | 'upstream_unavailable'
+  | 'auth_error'
+  | 'http_error'
+  | 'invalid_response'
+  | 'network_error';
+
 export interface ImageAnalysisResult {
   detectedIssue: string;
   suggestedCategory: IssueCategory;
@@ -11,6 +20,8 @@ export interface ImageAnalysisResult {
   aiSummary: string;
   translatedEnglish?: string;
   provider: 'gemini_edge' | 'local_fallback';
+  fallbackReason?: AiFallbackReason;
+  fallbackSummary?: string;
   caveat: string;
   imageSignals?: {
     brightness: number;

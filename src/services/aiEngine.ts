@@ -3,9 +3,10 @@ import {
   HYDERABAD_LOCALITIES,
   SEVERITY_META,
 } from '@/lib/constants';
-import { isEdgeAiEnabled, supabase } from '@/lib/supabase';
+import { isEdgeAiEnabled, supabase, supabaseProjectOrigin } from '@/lib/supabase';
 import { haversineDistanceMeters, textSimilarity } from '@/lib/utils';
 import type {
+  AiFallbackReason,
   DuplicateMatch,
   HotspotCluster,
   ImageAnalysisResult,
@@ -185,6 +186,39 @@ async function extractImageSignals(imageUrl?: string): Promise<ImageAnalysisResu
  * Uses secure Supabase Edge Function (Gemini Vision) when configured,
  * and falls back transparently to local canvas + multilingual keyword analysis.
  */
+const VALID_ISSUE_CATEGORIES = new Set<IssueCategory>([
+  'garbage',
+  'pothole',
+  'streetlight',
+  'water_leakage',
+  'drainage',
+  'infrastructure',
+  'other',
+]);
+const VALID_ISSUE_SEVERITIES = new Set<IssueSeverity>(['low', 'medium', 'high', 'critical']);
+const EDGE_ANALYZE_TIMEOUT_MS = 35_000;
+
+const FALLBACK_REASON_LABELS: Record<AiFallbackReason, string> = {
+  edge_ai_disabled: 'Cloud Gemini AI is disabled in this environment; using local advisory engine.',
+  timeout: 'Cloud Gemini AI timed out (>35s); using local advisory engine.',
+  upstream_unavailable: 'Cloud Gemini AI was temporarily unavailable; using local advisory engine.',
+  auth_error: 'Your session could not be verified for Cloud Gemini AI; please sign in again.',
+  http_error: 'Cloud Gemini AI returned an error response; using local advisory engine.',
+  invalid_response: 'Cloud Gemini AI returned an incomplete response; using local advisory engine.',
+  network_error: 'Could not reach Cloud Gemini AI; using local advisory engine.',
+};
+
+function sanitizeFallbackReasonFromError(err: unknown): AiFallbackReason {
+  if (!err || typeof err !== 'object') return 'network_error';
+  const maybeErr = err as { name?: string; message?: string; context?: { status?: number } };
+  const status = typeof maybeErr.context?.status === 'number' ? maybeErr.context.status : undefined;
+  if (status === 401 || status === 403) return 'auth_error';
+  if (status === 502 || status === 503 || status === 504) return 'upstream_unavailable';
+  if (status && status >= 400) return 'http_error';
+  if (maybeErr.name === 'AbortError' || /timeout/i.test(maybeErr.message || '')) return 'timeout';
+  return 'network_error';
+}
+
 export async function analyzeImageAndReport(params: {
   imageDataUrl?: string;
   mimeType?: string;
@@ -194,33 +228,78 @@ export async function analyzeImageAndReport(params: {
   locality?: string;
 }): Promise<ImageAnalysisResult> {
   const { imageDataUrl, mimeType, filename = '', description, language, locality } = params;
+  let fallbackReason: AiFallbackReason = 'edge_ai_disabled';
 
   // Attempt secure Edge Function first if configured
   if (isEdgeAiEnabled && supabase) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const base64 = imageDataUrl?.includes(',') ? imageDataUrl.split(',')[1] : undefined;
-      const { data, error } = await supabase.functions.invoke('ai-analyze', {
-        body: { imageBase64: base64, mimeType, description, language },
+      const base64 = imageDataUrl?.startsWith('data:') && imageDataUrl.includes(',')
+        ? imageDataUrl.split(',')[1]
+        : undefined;
+      const resolvedMime =
+        mimeType ||
+        (imageDataUrl?.startsWith('data:') ? imageDataUrl.slice(5, imageDataUrl.indexOf(';')) : undefined);
+
+      const invokePromise = supabase.functions.invoke('ai-analyze', {
+        body: { imageBase64: base64, mimeType: resolvedMime, description, language },
       });
-      if (!error && data && !data.fallbackRequired && data.suggestedCategory) {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { name: 'AbortError' })), EDGE_ANALYZE_TIMEOUT_MS);
+      });
+
+      const { data, error } = await Promise.race([invokePromise, timeoutPromise]);
+      if (error) {
+        fallbackReason = sanitizeFallbackReasonFromError(error);
+        console.warn(`[CivicPulse AI] ai-analyze fell back to local engine (reason=${fallbackReason}).`);
+      } else if (data?.fallbackRequired) {
+        fallbackReason = 'upstream_unavailable';
+        console.warn(`[CivicPulse AI] ai-analyze requested local fallback (reason=${fallbackReason}).`);
+      } else if (data && VALID_ISSUE_CATEGORIES.has(data.suggestedCategory)) {
+        const category = data.suggestedCategory as IssueCategory;
+        const severity: IssueSeverity = VALID_ISSUE_SEVERITIES.has(data.estimatedSeverity)
+          ? (data.estimatedSeverity as IssueSeverity)
+          : 'medium';
+        const rawConf = Number(data.confidence);
+        const confidence = Number.isFinite(rawConf) ? Math.min(1, Math.max(0, rawConf)) : 0.78;
         return {
-          detectedIssue: data.detectedIssue || 'Detected Civic Issue',
-          suggestedCategory: data.suggestedCategory,
-          estimatedSeverity: data.estimatedSeverity || 'medium',
-          confidence: Number(data.confidence ?? 0.78),
-          explanation: data.explanation || 'Analyzed by Gemini Vision via secure Edge Function.',
-          recommendedAction: data.recommendedAction || 'Assign to the corresponding municipal team.',
-          suggestedDepartmentCode: data.suggestedDepartmentCode || CATEGORY_MAP[data.suggestedCategory as IssueCategory]?.departmentCode || 'GEN',
-          aiSummary: data.aiSummary || description.slice(0, 120),
-          translatedEnglish: data.translatedEnglish,
+          detectedIssue: typeof data.detectedIssue === 'string' && data.detectedIssue.trim()
+            ? data.detectedIssue.trim()
+            : 'Detected Civic Issue',
+          suggestedCategory: category,
+          estimatedSeverity: severity,
+          confidence,
+          explanation: typeof data.explanation === 'string' && data.explanation.trim()
+            ? data.explanation.trim()
+            : 'Analyzed by Gemini Vision via secure Edge Function.',
+          recommendedAction: typeof data.recommendedAction === 'string' && data.recommendedAction.trim()
+            ? data.recommendedAction.trim()
+            : 'Assign to the corresponding municipal team.',
+          suggestedDepartmentCode:
+            typeof data.suggestedDepartmentCode === 'string' && data.suggestedDepartmentCode.trim()
+              ? data.suggestedDepartmentCode.trim()
+              : CATEGORY_MAP[category]?.departmentCode || 'GEN',
+          aiSummary:
+            typeof data.aiSummary === 'string' && data.aiSummary.trim()
+              ? data.aiSummary.trim()
+              : description.slice(0, 120),
+          translatedEnglish: typeof data.translatedEnglish === 'string' ? data.translatedEnglish : undefined,
           provider: 'gemini_edge',
           caveat: 'AI-generated estimate via Gemini — please confirm details before submitting.',
         };
+      } else {
+        fallbackReason = 'invalid_response';
+        console.warn(`[CivicPulse AI] ai-analyze returned invalid schema (reason=${fallbackReason}).`);
       }
-    } catch {
-      // Transparently fall through to local engine
+    } catch (err) {
+      fallbackReason = sanitizeFallbackReasonFromError(err);
+      console.warn(`[CivicPulse AI] ai-analyze exception (reason=${fallbackReason}).`);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
+
+  const fallbackSummary = FALLBACK_REASON_LABELS[fallbackReason];
 
   // Local intelligent fallback (clearly labeled)
   const imageSignals = await extractImageSignals(imageDataUrl);
@@ -267,7 +346,9 @@ export async function analyzeImageAndReport(params: {
       aiSummary: description ? description.slice(0, 120) : 'Civic issue reported with photo — awaiting category confirmation.',
       translatedEnglish: translateDescriptionToEnglish(description, language),
       provider: 'local_fallback',
-      caveat: 'Local heuristic fallback active (Gemini Edge Function not configured). Verify before submitting.',
+      fallbackReason,
+      fallbackSummary,
+      caveat: `${fallbackSummary} Verify before submitting.`,
       imageSignals,
     };
   }
@@ -310,7 +391,9 @@ export async function analyzeImageAndReport(params: {
     aiSummary: `${bestRule.issueName}${locLabel} — estimated ${estimatedSeverity} priority. ${bestRule.action}`,
     translatedEnglish,
     provider: 'local_fallback',
-    caveat: 'Estimated by Local Fallback AI Engine (no Gemini key exposed in frontend). AI predictions are advisory — please confirm before submitting.',
+    fallbackReason,
+    fallbackSummary,
+    caveat: `${fallbackSummary} AI predictions are advisory — please confirm before submitting.`,
     imageSignals,
   };
 }
@@ -542,9 +625,156 @@ async function getImageFingerprint(url: string): Promise<{ hist: number[]; avgLu
   });
 }
 
+const ALLOWED_VERIFY_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_VERIFY_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_SIGNED_STORAGE_PATH = /^\/storage\/v1\/object\/sign\/(complaint-images|resolution-evidence)\/.+/;
+const ALLOWED_ASSESSMENT_STATUSES = new Set([
+  'likely_improved',
+  'uncertain_manual_review',
+  'issue_persists',
+  'unrelated_image',
+]);
+
+export interface EncodedVerifyImage {
+  base64: string;
+  mimeType: string;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(parts.join(''));
+}
+
+function estimateBase64Bytes(base64: string): number {
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
+}
+
 /**
- * Before/After Resolution Verification
- * Compares original complaint photo with after-repair evidence photo.
+ * Strictly validates that an HTTPS URL is an authorized signed Supabase Storage
+ * URL for CivicPulse buckets. Prevents SSRF, protocol downgrade, credentialed URLs,
+ * and arbitrary third-party host fetching. Never echoes the URL or query token.
+ */
+export function isAllowedSignedSupabaseImageUrl(
+  rawUrl: string,
+  allowedOrigin: string | null = supabaseProjectOrigin
+): boolean {
+  if (!rawUrl || !allowedOrigin) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    const expected = new URL(allowedOrigin);
+    if (parsed.protocol !== 'https:' || expected.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.origin !== expected.origin) return false;
+    if (!ALLOWED_SIGNED_STORAGE_PATH.test(parsed.pathname)) return false;
+    // Reject obvious private/loopback hostnames even if misconfigured
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '[::1]' ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    // Supabase signed Storage URLs must include a non-empty token parameter
+    const token = parsed.searchParams.get('token');
+    if (!token || token.trim().length < 10) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Converts a validated `data:image/...` URI or an authorized signed HTTPS
+ * Supabase Storage URL into base64 + MIME for the `ai-verify` Edge Function.
+ * Never logs or exposes signed URLs, tokens, or credentials in error messages.
+ */
+export async function resolveVerifyImageInput(
+  rawUrl: string,
+  opts: { allowedOrigin?: string | null; fetchImpl?: typeof fetch } = {}
+): Promise<EncodedVerifyImage> {
+  const value = (rawUrl || '').trim();
+  if (!value) {
+    throw new Error('Missing image source for AI verification.');
+  }
+
+  // Case 1: Inline data URI
+  if (value.startsWith('data:')) {
+    const match = value.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s);
+    if (!match) {
+      throw new Error('Only JPG, PNG, and WebP base64 data URIs are supported.');
+    }
+    const mimeType = match[1];
+    const base64 = match[2].replace(/\s+/g, '');
+    if (!ALLOWED_VERIFY_MIME.has(mimeType) || !base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+      throw new Error('Invalid base64 image payload.');
+    }
+    const byteLength = estimateBase64Bytes(base64);
+    if (byteLength === 0 || byteLength > MAX_VERIFY_IMAGE_BYTES) {
+      throw new Error('Image exceeds the 5 MB verification limit.');
+    }
+    return { base64, mimeType };
+  }
+
+  // Case 2: Authorized signed HTTPS Supabase Storage URL
+  if (value.startsWith('https://')) {
+    const allowedOrigin = opts.allowedOrigin !== undefined ? opts.allowedOrigin : supabaseProjectOrigin;
+    if (!isAllowedSignedSupabaseImageUrl(value, allowedOrigin)) {
+      throw new Error('Image URL is not an authorized signed Supabase Storage URL.');
+    }
+    const doFetch = opts.fetchImpl ?? fetch;
+    let res: Response;
+    try {
+      res = await doFetch(value, {
+        method: 'GET',
+        credentials: 'omit',
+        redirect: 'error',
+      });
+    } catch {
+      throw new Error('Unable to retrieve signed storage image.');
+    }
+    if (!res.ok) {
+      if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) {
+        throw new Error('Signed image URL is expired or inaccessible.');
+      }
+      throw new Error(`Signed image retrieval failed (HTTP ${res.status}).`);
+    }
+    const rawContentType = res.headers.get('content-type') || '';
+    const mimeType = rawContentType.split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_VERIFY_MIME.has(mimeType)) {
+      throw new Error('Retrieved image must be JPG, PNG, or WebP.');
+    }
+    const contentLengthHeader = res.headers.get('content-length');
+    if (contentLengthHeader) {
+      const declaredSize = Number(contentLengthHeader);
+      if (Number.isFinite(declaredSize) && declaredSize > MAX_VERIFY_IMAGE_BYTES) {
+        throw new Error('Image exceeds the 5 MB verification limit.');
+      }
+    }
+    const buffer = await res.arrayBuffer();
+    if (buffer.byteLength === 0 || buffer.byteLength > MAX_VERIFY_IMAGE_BYTES) {
+      throw new Error('Retrieved image is empty or exceeds the 5 MB verification limit.');
+    }
+    return {
+      base64: bytesToBase64(new Uint8Array(buffer)),
+      mimeType,
+    };
+  }
+
+  throw new Error('Unsupported image source format for AI verification.');
+}
+
+/**
+ * Compares before-repair and after-repair images honestly.
  * Honestly flags uncertainty for manual review.
  */
 export async function verifyResolutionImages(params: {
@@ -557,26 +787,54 @@ export async function verifyResolutionImages(params: {
   const { beforeUrl, afterUrl, category, description, workerNotes } = params;
 
   if (isEdgeAiEnabled && supabase) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const beforeBase64 = beforeUrl.includes(',') ? beforeUrl.split(',')[1] : undefined;
-      const afterBase64 = afterUrl.includes(',') ? afterUrl.split(',')[1] : undefined;
-      if (beforeBase64 && afterBase64) {
-        const { data, error } = await supabase.functions.invoke('ai-verify', {
-          body: { beforeBase64, afterBase64, category, description },
-        });
-        if (!error && data && !data.fallbackRequired && data.assessmentStatus) {
-          return {
-            assessmentStatus: data.assessmentStatus,
-            confidence: Number(data.confidence ?? 0.72),
-            summary: data.summary,
-            checks: data.checks || [],
-            provider: 'gemini_edge',
-            caveat: 'Automated comparison assists review only; final approval requires an authorized municipal officer.',
-          };
-        }
+      const [beforeImg, afterImg] = await Promise.all([
+        resolveVerifyImageInput(beforeUrl),
+        resolveVerifyImageInput(afterUrl),
+      ]);
+      const invokePromise = supabase.functions.invoke('ai-verify', {
+        body: {
+          beforeBase64: beforeImg.base64,
+          afterBase64: afterImg.base64,
+          mimeType: beforeImg.mimeType,
+          beforeMimeType: beforeImg.mimeType,
+          afterMimeType: afterImg.mimeType,
+          category,
+          description,
+        },
+      });
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { name: 'AbortError' })), 60_000);
+      });
+      const { data, error } = await Promise.race([invokePromise, timeoutPromise]);
+      if (
+        !error &&
+        data &&
+        !data.fallbackRequired &&
+        typeof data.assessmentStatus === 'string' &&
+        ALLOWED_ASSESSMENT_STATUSES.has(data.assessmentStatus) &&
+        typeof data.summary === 'string' &&
+        Array.isArray(data.checks)
+      ) {
+        return {
+          assessmentStatus: data.assessmentStatus,
+          confidence: Number.isFinite(Number(data.confidence))
+            ? Math.min(1, Math.max(0, Number(data.confidence)))
+            : 0.72,
+          summary: data.summary,
+          checks: data.checks,
+          provider: 'gemini_edge',
+          caveat: 'Automated comparison assists review only; final approval requires an authorized municipal officer.',
+        };
       }
-    } catch {
-      // Fall through to local comparison
+      const reason = error ? sanitizeFallbackReasonFromError(error) : data?.fallbackRequired ? 'upstream_unavailable' : 'invalid_response';
+      console.warn(`[CivicPulse AI] ai-verify fell back to local comparison (reason=${reason}).`);
+    } catch (err) {
+      const reason = sanitizeFallbackReasonFromError(err);
+      console.warn(`[CivicPulse AI] ai-verify exception; fell back to local comparison (reason=${reason}).`);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 

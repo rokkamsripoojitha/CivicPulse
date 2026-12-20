@@ -242,7 +242,9 @@ DROP POLICY IF EXISTS "ai_analysis_insert_auth" ON public.ai_analysis;
 CREATE POLICY "ai_analysis_insert_auth" ON public.ai_analysis FOR INSERT
   WITH CHECK (auth.role() = 'authenticated');
 
--- Privacy-safe public discovery view (exposes NO PII, exact addresses, or internal notes)
+-- Privacy-safe public discovery view (exposes NO PII, exact addresses, or internal notes).
+-- IMPORTANT (PostgreSQL 42P16 safety): CREATE OR REPLACE VIEW requires existing columns
+-- to keep their exact original names and positions. New columns MUST be appended at the end.
 CREATE OR REPLACE VIEW public.public_complaints_view
 WITH (security_invoker = false) AS
 SELECT
@@ -260,14 +262,72 @@ SELECT
   c.status,
   c.department_id,
   c.confirmation_count,
-  c.primary_image_path,
   c.is_demo,
   c.created_at,
-  c.resolved_at
+  c.resolved_at,
+  c.primary_image_path
 FROM public.complaints c
 WHERE c.status NOT IN ('withdrawn', 'rejected');
 
 GRANT SELECT ON public.public_complaints_view TO authenticated;
+
+-- ------------------------------------------------------------------------------
+-- 4b. PROFILE ESCALATION GUARD HARDENING (safe for SQL Editor + blocks dept_id tamper)
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.prevent_role_self_escalation()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_is_privileged_backend BOOLEAN;
+BEGIN
+  v_is_privileged_backend := (
+    auth.role() = 'service_role'
+    OR (auth.uid() IS NULL AND current_user IN ('postgres', 'supabase_admin'))
+  );
+
+  IF NOT v_is_privileged_backend THEN
+    IF NEW.role IS DISTINCT FROM OLD.role THEN
+      IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin') THEN
+        RAISE EXCEPTION 'Only municipal administrators may change user roles.';
+      END IF;
+    END IF;
+    IF NEW.department_id IS DISTINCT FROM OLD.department_id THEN
+      IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin') THEN
+        RAISE EXCEPTION 'Only municipal administrators may change department assignments.';
+      END IF;
+    END IF;
+  END IF;
+
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Defensive signup trigger so malformed/missing metadata never breaks user creation
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_lang supported_language := 'en';
+BEGIN
+  BEGIN
+    IF (NEW.raw_user_meta_data->>'preferred_language') IN ('en', 'hi', 'te') THEN
+      v_lang := (NEW.raw_user_meta_data->>'preferred_language')::supported_language;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    v_lang := 'en';
+  END;
+
+  INSERT INTO public.profiles (id, email, full_name, role, preferred_language)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    COALESCE(NULLIF(btrim(NEW.raw_user_meta_data->>'full_name'), ''), split_part(NEW.email, '@', 1)),
+    'citizen',
+    v_lang
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ------------------------------------------------------------------------------
 -- 5. PRIVATE STORAGE BUCKETS + SIGNED-URL READY ACCESS POLICIES
@@ -282,6 +342,9 @@ WHERE id IN ('complaint-images', 'resolution-evidence');
 DROP POLICY IF EXISTS "storage_public_read" ON storage.objects;
 DROP POLICY IF EXISTS "storage_complaint_images_upload" ON storage.objects;
 DROP POLICY IF EXISTS "storage_resolution_evidence_upload" ON storage.objects;
+DROP POLICY IF EXISTS "storage_scoped_read" ON storage.objects;
+DROP POLICY IF EXISTS "storage_complaint_images_insert_scoped" ON storage.objects;
+DROP POLICY IF EXISTS "storage_resolution_evidence_insert_scoped" ON storage.objects;
 
 -- Read policy: owner (folder prefix = auth.uid()), admin, dept manager, or assigned worker
 CREATE POLICY "storage_scoped_read" ON storage.objects FOR SELECT
@@ -501,6 +564,13 @@ BEGIN
     SELECT id, 'Incomplete Repair Reported — Reopened', v_cmp.complaint_number || ' reopened by citizen.', 'feedback', v_cmp.id
     FROM public.profiles
     WHERE role = 'admin' OR (role = 'department_manager' AND department_id = v_cmp.department_id);
+
+    IF v_cmp.assigned_worker_id IS NOT NULL THEN
+      INSERT INTO public.notifications (user_id, title, message, type, complaint_id)
+      SELECT profile_id, 'Task Reopened by Citizen', v_cmp.complaint_number || ' was reopened: ' || COALESCE(p_comment, 'Issue persists.'), 'feedback', v_cmp.id
+      FROM public.workers
+      WHERE id = v_cmp.assigned_worker_id;
+    END IF;
   END IF;
 
   RETURN v_fb;

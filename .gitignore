@@ -29,3 +29,6 @@ coverage
 test-results
 playwright-report
 *.tsbuildinfo
+
+# Supabase CLI temporary link state
+supabase/.temp/

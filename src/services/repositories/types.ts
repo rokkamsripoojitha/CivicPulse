@@ -100,7 +100,9 @@ export interface DataRepository {
   markNotificationRead(userId: string, notificationId?: string): Promise<void>;
   addWorker(
     actor: Profile,
-    payload: Omit<Worker, 'id' | 'profile_id' | 'completed_count' | 'avg_rating' | 'created_at'>
+    payload: Omit<Worker, 'id' | 'profile_id' | 'completed_count' | 'avg_rating' | 'created_at'> & {
+      profile_id?: string;
+    }
   ): Promise<void>;
   updateWorkerStatus(actor: Profile, workerId: string, status: Worker['status']): Promise<void>;
   dismissDuplicateFlag(actor: Profile, complaintId: string): Promise<void>;

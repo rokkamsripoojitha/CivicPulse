@@ -404,11 +404,27 @@ export const ReportIssuePage: React.FC = () => {
                     <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                     AI Suggested Assessment
                   </span>
-                  <span className="rounded-full bg-white border border-indigo-200 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-slate-900 dark:border-indigo-800 dark:text-indigo-300 tabular-nums">
+                  <span
+                    className={
+                      aiResult.provider === 'gemini_edge'
+                        ? 'rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300 tabular-nums'
+                        : 'rounded-full bg-amber-50 border border-amber-300 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300 tabular-nums'
+                    }
+                  >
                     {aiResult.provider === 'gemini_edge' ? 'Gemini Edge' : 'Local Fallback'} ·{' '}
                     {Math.round(aiResult.confidence * 100)}% est. confidence
                   </span>
                 </div>
+
+                {aiResult.provider === 'local_fallback' && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200"
+                  >
+                    <strong>Local Fallback Used:</strong>{' '}
+                    {aiResult.fallbackSummary || 'Gemini Edge analysis was unavailable; advisory local engine used.'}
+                  </div>
+                )}
 
                 <div>
                   <p className="text-sm font-bold text-slate-900 dark:text-white">
@@ -654,9 +670,14 @@ export const ReportIssuePage: React.FC = () => {
               size="lg"
               className="w-full"
               loading={submitting}
+              disabled={analyzing || submitting}
             >
               <CheckCircle2 className="w-4 h-4" />
-              {submitting ? 'Submitting & Prioritizing...' : 'Submit Civic Complaint'}
+              {submitting
+                ? 'Submitting & Prioritizing...'
+                : analyzing
+                  ? 'Waiting for AI Analysis...'
+                  : 'Submit Civic Complaint'}
             </Button>
             <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
               Your private contact details are never displayed publicly.

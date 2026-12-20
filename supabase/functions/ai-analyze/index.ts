@@ -11,6 +11,43 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+const RETRYABLE_STATUSES = new Set([429, 503]);
+const MAX_TRANSIENT_RETRIES = 1;
+const DEFAULT_RETRY_DELAY_MS = 1000;
+
+function computeRetryDelayMs(res: Response): number {
+  const retryAfter = res.headers.get('Retry-After');
+  if (retryAfter && /^\d+(\.\d+)?$/.test(retryAfter.trim())) {
+    const ms = Number(retryAfter.trim()) * 1000;
+    return Math.min(2500, Math.max(250, ms));
+  }
+  return DEFAULT_RETRY_DELAY_MS;
+}
+
+async function fetchGeminiWithBoundedRetry(
+  endpoint: string,
+  body: Record<string, unknown>
+): Promise<{ res: Response; retried: boolean }> {
+  let attempt = 0;
+  let retried = false;
+  while (true) {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.ok || !RETRYABLE_STATUSES.has(res.status) || attempt >= MAX_TRANSIENT_RETRIES) {
+      return { res, retried };
+    }
+    retried = true;
+    attempt += 1;
+    const delayMs = computeRetryDelayMs(res);
+    // Drain body cleanly before retrying
+    await res.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -59,41 +96,54 @@ Citizen description: ${description || '(Image only)'}`;
       parts.push({ inline_data: { mime_type: mimeType, data: imageBase64 } });
     }
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-        }),
-      }
-    );
+    const geminiModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
+    const { res, retried } = await fetchGeminiWithBoundedRetry(endpoint, {
+      contents: [{ parts }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+        thinkingConfig: { thinkingLevel: 'low' },
+      },
+    });
 
     if (!res.ok) {
-      const errText = await res.text();
       return new Response(
-        JSON.stringify({ error: 'Upstream Gemini error', detail: errText, fallbackRequired: true }),
+        JSON.stringify({
+          error: 'Upstream Gemini error',
+          status: res.status,
+          model: geminiModel,
+          retried,
+          fallbackRequired: true,
+        }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
     const payload = await res.json();
     const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-    const parsed = JSON.parse(rawText);
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON returned from model.', fallbackRequired: true }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     return new Response(
       JSON.stringify({
         ...parsed,
         provider: 'gemini_edge',
+        model: geminiModel,
         caveat: 'AI prediction — please verify before submitting or taking official action.',
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
-  } catch (err) {
+  } catch {
     return new Response(
-      JSON.stringify({ error: String(err), fallbackRequired: true }),
+      JSON.stringify({ error: 'AI analysis request failed.', fallbackRequired: true }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

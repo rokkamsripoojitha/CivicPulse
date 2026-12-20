@@ -10,6 +10,43 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+const RETRYABLE_STATUSES = new Set([429, 503]);
+const MAX_TRANSIENT_RETRIES = 1;
+const DEFAULT_RETRY_DELAY_MS = 1000;
+
+function computeRetryDelayMs(res: Response): number {
+  const retryAfter = res.headers.get('Retry-After');
+  if (retryAfter && /^\d+(\.\d+)?$/.test(retryAfter.trim())) {
+    const ms = Number(retryAfter.trim()) * 1000;
+    return Math.min(2500, Math.max(250, ms));
+  }
+  return DEFAULT_RETRY_DELAY_MS;
+}
+
+async function fetchGeminiWithBoundedRetry(
+  endpoint: string,
+  body: Record<string, unknown>
+): Promise<{ res: Response; retried: boolean }> {
+  let attempt = 0;
+  let retried = false;
+  while (true) {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.ok || !RETRYABLE_STATUSES.has(res.status) || attempt >= MAX_TRANSIENT_RETRIES) {
+      return { res, retried };
+    }
+    retried = true;
+    attempt += 1;
+    const delayMs = computeRetryDelayMs(res);
+    // Drain body cleanly before retrying
+    await res.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -31,7 +68,18 @@ serve(async (req) => {
       );
     }
 
-    const { beforeBase64, afterBase64, mimeType = 'image/jpeg', category, description } = await req.json();
+    const {
+      beforeBase64,
+      afterBase64,
+      mimeType = 'image/jpeg',
+      beforeMimeType,
+      afterMimeType,
+      category,
+      description,
+    } = await req.json();
+
+    const resolvedBeforeMime = beforeMimeType || mimeType;
+    const resolvedAfterMime = afterMimeType || mimeType;
 
     const prompt = `You are CivicPulse Resolution Verifier. Compare the BEFORE complaint photo (first image) and AFTER repair photo (second image) for a "${category}" issue: "${description}".
 Never claim proof conclusively. Flag uncertain or mismatched images for manual review.
@@ -41,29 +89,34 @@ Return ONLY valid JSON:
 - summary (concise 1-2 sentences)
 - checks (array of 4 objects: { label, passed: true | false | "uncertain", detail })`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: beforeBase64 } },
-                { inline_data: { mime_type: mimeType, data: afterBase64 } },
-              ],
-            },
+    const geminiModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
+    const { res, retried } = await fetchGeminiWithBoundedRetry(endpoint, {
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: resolvedBeforeMime, data: beforeBase64 } },
+            { inline_data: { mime_type: resolvedAfterMime, data: afterBase64 } },
           ],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-        }),
-      }
-    );
+        },
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.1,
+        thinkingConfig: { thinkingLevel: 'low' },
+      },
+    });
 
     if (!res.ok) {
       return new Response(
-        JSON.stringify({ error: 'Upstream Gemini error', status: res.status, fallbackRequired: true }),
+        JSON.stringify({
+          error: 'Upstream Gemini error',
+          status: res.status,
+          model: geminiModel,
+          retried,
+          fallbackRequired: true,
+        }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -84,13 +137,14 @@ Return ONLY valid JSON:
       JSON.stringify({
         ...parsed,
         provider: 'gemini_edge',
+        model: geminiModel,
         caveat: 'Automated visual comparison assists review only; final approval requires an authorized municipal reviewer.',
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
-  } catch (err) {
+  } catch {
     return new Response(
-      JSON.stringify({ error: String(err), fallbackRequired: true }),
+      JSON.stringify({ error: 'AI verification request failed.', fallbackRequired: true }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

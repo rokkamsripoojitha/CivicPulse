@@ -60,14 +60,19 @@ export function createSupabaseAuthAdapter(client: SupabaseClient): AuthRepositor
     },
 
     async registerCitizen(input: RegisterCitizenInput) {
+      const cleanPhone = input.phone?.trim() || null;
+      const cleanLocality = input.locality?.trim() || null;
       const { data, error } = await client.auth.signUp({
         email: input.email.trim().toLowerCase(),
         password: input.password,
         options: {
-          // SECURITY: Never send role in user metadata! DB trigger enforces 'citizen'.
+          // SECURITY: Never send role or department_id in user metadata!
+          // DB trigger handle_new_user() strictly enforces role = 'citizen' & department_id = NULL.
           data: {
             full_name: input.fullName.trim(),
             preferred_language: input.preferredLanguage || 'en',
+            phone: cleanPhone,
+            locality: cleanLocality,
           },
         },
       });
@@ -79,13 +84,13 @@ export function createSupabaseAuthAdapter(client: SupabaseClient): AuthRepositor
           'Account created! Please check your email to verify your address before signing in.'
         );
       }
-      // Optionally patch non-privileged fields (phone/locality)
-      if (input.phone || input.locality) {
+      // Also ensure phone/locality match if an existing profile row lacked them
+      if (cleanPhone || cleanLocality) {
         await client
           .from('profiles')
           .update({
-            phone: input.phone?.trim() || null,
-            locality: input.locality?.trim() || null,
+            phone: cleanPhone,
+            locality: cleanLocality,
           })
           .eq('id', data.user.id);
       }

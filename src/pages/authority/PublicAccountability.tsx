@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Info, Scale, Star, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
+import { isDemoModeActive } from '@/lib/supabase';
 import { formatHoursToReadable } from '@/lib/utils';
 import { Card } from '@/components/ui/primitives';
 
@@ -81,8 +82,11 @@ export const PublicAccountability: React.FC = () => {
       <div className="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-200">
         <Info className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600" />
         <span>
-          <strong>Disclaimer:</strong> Scores shown below are calculated from illustrative demo
-          data inside CivicPulse and do <strong>not</strong> represent official government or GHMC rankings.
+          <strong>Disclaimer:</strong>{' '}
+          {isDemoModeActive
+            ? 'Scores shown below are calculated from illustrative demo data inside CivicPulse and do '
+            : 'Scores shown below are calculated from current CivicPulse database records and do '}
+          <strong>not</strong> represent official government or GHMC rankings.
         </span>
       </div>
 
@@ -106,7 +110,7 @@ export const PublicAccountability: React.FC = () => {
                   {item.score !== null ? item.score : '—'}
                 </p>
                 <p className="text-[10px] uppercase font-semibold text-slate-400">
-                  {item.score !== null ? 'Demo Index' : 'No data'}
+                  {item.score !== null ? (isDemoModeActive ? 'Demo Index' : 'Service Index') : 'No data'}
                 </p>
               </div>
             </div>
