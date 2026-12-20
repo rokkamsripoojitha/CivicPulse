@@ -1,10 +1,13 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  test: {
+    exclude: ['**/node_modules/**', '**/dist/**', '**/tests/e2e/**'],
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -22,7 +25,6 @@ export default defineConfig({
           motion: ['motion'],
           charts: ['recharts'],
           maps: ['leaflet', 'react-leaflet'],
-          supabase: ['@supabase/supabase-js'],
         },
       },
     },

@@ -29,7 +29,7 @@ import {
 } from '@/lib/constants';
 import { analyzeImageAndReport, detectDuplicates } from '@/services/aiEngine';
 import { createComplaint, toggleCommunityConfirmation } from '@/services/dataStore';
-import { validateAndCompressImage, formatDistance } from '@/lib/utils';
+import { validateAndCompressImage, formatDistance, haversineDistanceMeters } from '@/lib/utils';
 import type { ImageAnalysisResult } from '@/types/ai';
 import type { IssueCategory, IssueSeverity, SupportedLanguage } from '@/types/database';
 import { InteractiveMap } from '@/components/map/InteractiveMap';
@@ -576,11 +576,23 @@ export const ReportIssuePage: React.FC = () => {
               height="260px"
               onPickLocation={(lat, lng) => {
                 setCoords([lat, lng]);
-                toast.success('Map pin updated.');
+                // Synchronize nearest Hyderabad locality & address text to moved pin
+                let nearest = HYDERABAD_LOCALITIES[0];
+                let minDist = Infinity;
+                for (const loc of HYDERABAD_LOCALITIES) {
+                  const d = haversineDistanceMeters(lat, lng, loc.lat, loc.lng);
+                  if (d < minDist) {
+                    minDist = d;
+                    nearest = loc;
+                  }
+                }
+                setLocality(nearest.name);
+                setAddress(`Pinned location near ${nearest.name} (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+                toast.success(`Map pin moved — updated locality to ${nearest.name}.`);
               }}
             />
             <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              Coordinates: {coords[0].toFixed(5)}, {coords[1].toFixed(5)}
+              Coordinates: {coords[0].toFixed(5)}, {coords[1].toFixed(5)} · Edit address above to add exact landmark details.
             </p>
           </Card>
 

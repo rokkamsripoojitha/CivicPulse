@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowUpDown, Download, Eye, Search, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { assignComplaint, updateComplaintStatus } from '@/services/dataStore';
+import {
+  bulkAssignComplaints,
+  bulkUpdateComplaintStatus,
+  scopeComplaintsForAuthority,
+} from '@/services/dataStore';
 import { CATEGORIES, SEVERITY_META, STATUS_META } from '@/lib/constants';
 import { exportToCsv, formatDate } from '@/lib/utils';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
@@ -14,8 +18,20 @@ import type { Complaint, ComplaintStatus, IssueCategory, IssueSeverity } from '@
 
 export const AllComplaintsPage: React.FC = () => {
   const { user } = useAuth();
-  const { complaints, departments } = useData();
-  const [params] = useSearchParams();
+  const { complaints: allComplaints, departments } = useData();
+  const [params, setParams] = useSearchParams();
+
+  const complaints = useMemo(
+    () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
+    [user, allComplaints]
+  );
+  const availableDepts = useMemo(
+    () =>
+      user?.role === 'department_manager' && user.department_id
+        ? departments.filter((d) => d.id === user.department_id)
+        : departments,
+    [user, departments]
+  );
 
   const [query, setQuery] = useState(params.get('q') || '');
   const [category, setCategory] = useState<'all' | IssueCategory>('all');
@@ -28,6 +44,18 @@ export const AllComplaintsPage: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDept, setBulkDept] = useState('');
   const [selected, setSelected] = useState<Complaint | null>(null);
+
+  // Open ticket drawer automatically when navigated from notification bell (?open=id)
+  useEffect(() => {
+    const openId = params.get('open');
+    if (openId) {
+      const target = complaints.find((c) => c.id === openId);
+      if (target) setSelected(target);
+      const next = new URLSearchParams(params);
+      next.delete('open');
+      setParams(next, { replace: true });
+    }
+  }, [params, complaints, setParams]);
 
   const filtered = useMemo(() => {
     const list = complaints.filter((c) => {
@@ -59,10 +87,11 @@ export const AllComplaintsPage: React.FC = () => {
   const handleBulkAssign = async () => {
     if (!user || !bulkDept || selectedIds.length === 0) return;
     try {
-      await Promise.all(
-        selectedIds.map((id) => assignComplaint(user, id, { departmentId: bulkDept, notes: 'Bulk assignment' }))
-      );
-      toast.success(`Assigned ${selectedIds.length} complaint(s) successfully.`);
+      const res = await bulkAssignComplaints(user, selectedIds, {
+        departmentId: bulkDept,
+        notes: 'Bulk assignment (existing compatible workers preserved)',
+      });
+      toast.success(`Assigned ${res.updated} complaint(s) successfully.`);
       setSelectedIds([]);
       setBulkDept('');
     } catch (err: any) {
@@ -73,10 +102,13 @@ export const AllComplaintsPage: React.FC = () => {
   const handleBulkReview = async () => {
     if (!user || selectedIds.length === 0) return;
     try {
-      await Promise.all(
-        selectedIds.map((id) => updateComplaintStatus(user, id, 'under_review', 'Batch marked under review.'))
+      const res = await bulkUpdateComplaintStatus(
+        user,
+        selectedIds,
+        'under_review',
+        'Batch marked under review.'
       );
-      toast.success(`Updated ${selectedIds.length} complaint(s) to Under Review.`);
+      toast.success(`Updated ${res.updated} complaint(s) to Under Review.`);
       setSelectedIds([]);
     } catch (err: any) {
       toast.error(err.message);
@@ -161,7 +193,7 @@ export const AllComplaintsPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <Select className="h-8 text-xs w-auto" value={bulkDept} onChange={(e) => setBulkDept(e.target.value)}>
               <option value="">Assign to department…</option>
-              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              {availableDepts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </Select>
             <Button size="sm" disabled={!bulkDept} onClick={handleBulkAssign}>Bulk Assign</Button>
             <Button size="sm" variant="outline" onClick={handleBulkReview}>Mark Under Review</Button>

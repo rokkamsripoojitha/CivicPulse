@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -11,6 +11,7 @@ import {
   Eye,
   Edit3,
   AlertCircle,
+  Upload,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -21,11 +22,12 @@ import {
   withdrawComplaint,
 } from '@/services/dataStore';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/common/Badges';
+import { AccessibleModal } from '@/components/common/AccessibleModal';
 import { EmptyState } from '@/components/common/Controls';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
 import { TabPillGroup } from '@/components/motion/MotionPrimitives';
 import { Button, Input, Label, Textarea } from '@/components/ui/primitives';
-import { formatDate } from '@/lib/utils';
+import { formatDate, validateAndCompressImage } from '@/lib/utils';
 import type { Complaint } from '@/types/database';
 
 export const MyComplaintsPage: React.FC = () => {
@@ -41,6 +43,8 @@ export const MyComplaintsPage: React.FC = () => {
   const [rating, setRating] = useState(5);
   const [rateComment, setRateComment] = useState('');
   const [issuePersists, setIssuePersists] = useState(false);
+  const [reopenImage, setReopenImage] = useState('');
+  const reopenFileRef = useRef<HTMLInputElement>(null);
 
   const mine = useMemo(
     () => complaints.filter((c) => c.citizen_id === user?.id),
@@ -103,6 +107,17 @@ export const MyComplaintsPage: React.FC = () => {
     }
   };
 
+  const handleReopenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const processed = await validateAndCompressImage(file, 5, 1000);
+      setReopenImage(processed.dataUrl);
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
   const handleFeedbackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !rateTarget) return;
@@ -111,15 +126,17 @@ export const MyComplaintsPage: React.FC = () => {
         rating,
         comment: rateComment,
         issuePersists,
+        evidenceImageUrl: issuePersists && reopenImage ? reopenImage : undefined,
       });
       toast.success(
         issuePersists
-          ? 'Issue reopened for authority review with your feedback.'
+          ? 'Issue reopened for authority & field crew review with your feedback.'
           : 'Thank you for rating the resolution!'
       );
       setRateTarget(null);
       setRateComment('');
       setIssuePersists(false);
+      setReopenImage('');
     } catch (err: any) {
       toast.error(err.message);
     }
@@ -269,91 +286,136 @@ export const MyComplaintsPage: React.FC = () => {
         </motion.div>
       )}
 
-      {/* Edit Modal */}
-      {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-          <form
-            onSubmit={handleSaveEdit}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-          >
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Edit {editing.complaint_number}
-            </h3>
-            <div>
-              <Label>Title</Label>
-              <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required />
-            </div>
-            <div>
-              <Label>Description</Label>
-              <Textarea rows={3} value={editDesc} onChange={(e) => setEditDesc(e.target.value)} required />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button type="submit">Save Changes</Button>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* Accessible Edit Modal */}
+      <AccessibleModal
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title={editing ? `Edit ${editing.complaint_number}` : 'Edit Complaint'}
+        subtitle="Edits update the audit timeline and recalculate priority automatically."
+      >
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          <div>
+            <Label htmlFor="edit-title">Title</Label>
+            <Input id="edit-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required />
+          </div>
+          <div>
+            <Label htmlFor="edit-desc">Description</Label>
+            <Textarea id="edit-desc" rows={3} value={editDesc} onChange={(e) => setEditDesc(e.target.value)} required />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button type="submit">Save Changes</Button>
+          </div>
+        </form>
+      </AccessibleModal>
 
-      {/* Feedback & Reopen Modal */}
-      {rateTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-          <form
-            onSubmit={handleFeedbackSubmit}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-          >
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Rate Resolution · {rateTarget.complaint_number}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">{rateTarget.title}</p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setRating(star)}
-                  aria-label={`Rate ${star} stars`}
-                  className="p-1 cursor-pointer"
-                >
-                  <Star
-                    className={
-                      star <= rating
-                        ? 'w-7 h-7 fill-amber-400 text-amber-400'
-                        : 'w-7 h-7 text-slate-300 dark:text-slate-600'
-                    }
-                  />
-                </button>
-              ))}
-            </div>
-            <div>
-              <Label>Feedback comment</Label>
-              <Textarea
-                rows={3}
-                required
-                placeholder="How satisfied are you with the repair quality?"
-                value={rateComment}
-                onChange={(e) => setRateComment(e.target.value)}
-              />
-            </div>
-            <label className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 cursor-pointer dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+      {/* Accessible Feedback & Reopen Modal (with supporting evidence upload!) */}
+      <AccessibleModal
+        open={Boolean(rateTarget)}
+        onClose={() => {
+          setRateTarget(null);
+          setReopenImage('');
+        }}
+        title={rateTarget ? `Rate Resolution · ${rateTarget.complaint_number}` : 'Rate Resolution'}
+        subtitle={rateTarget?.title}
+      >
+        <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+          <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Resolution rating">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                role="radio"
+                aria-checked={rating === star}
+                onClick={() => setRating(star)}
+                aria-label={`Rate ${star} star${star === 1 ? '' : 's'}`}
+                className="p-1 cursor-pointer"
+              >
+                <Star
+                  className={
+                    star <= rating
+                      ? 'w-7 h-7 fill-amber-400 text-amber-400'
+                      : 'w-7 h-7 text-slate-300 dark:text-slate-600'
+                  }
+                />
+              </button>
+            ))}
+          </div>
+          <div>
+            <Label htmlFor="rate-comment">Feedback comment *</Label>
+            <Textarea
+              id="rate-comment"
+              rows={3}
+              required
+              placeholder="How satisfied are you with the repair quality?"
+              value={rateComment}
+              onChange={(e) => setRateComment(e.target.value)}
+            />
+          </div>
+          <label className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 cursor-pointer dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            <input
+              type="checkbox"
+              checked={issuePersists}
+              onChange={(e) => setIssuePersists(e.target.checked)}
+            />
+            <span>The repair is incomplete or issue persists (reopen complaint)</span>
+          </label>
+          {issuePersists && (
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+              <Label className="mb-0">Supporting Photo Evidence (optional)</Label>
               <input
-                type="checkbox"
-                checked={issuePersists}
-                onChange={(e) => setIssuePersists(e.target.checked)}
+                ref={reopenFileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleReopenFile}
+                className="hidden"
               />
-              <span>The repair is incomplete or issue persists (reopen complaint)</span>
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setRateTarget(null)}>Cancel</Button>
-              <Button type="submit" variant={issuePersists ? 'danger' : 'success'}>
-                {issuePersists ? 'Reopen Issue' : 'Submit Feedback'}
-              </Button>
+              {reopenImage ? (
+                <div className="relative">
+                  <img
+                    src={reopenImage}
+                    alt="Supporting evidence preview"
+                    className="h-32 w-full rounded-lg object-cover border border-slate-200 dark:border-slate-700"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="absolute top-2 right-2"
+                    onClick={() => setReopenImage('')}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => reopenFileRef.current?.click()}
+                >
+                  <Upload className="w-3.5 h-3.5" /> Attach Photo Proof
+                </Button>
+              )}
             </div>
-          </form>
-        </div>
-      )}
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setRateTarget(null);
+                setReopenImage('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant={issuePersists ? 'danger' : 'success'}>
+              {issuePersists ? 'Reopen Issue' : 'Submit Feedback'}
+            </Button>
+          </div>
+        </form>
+      </AccessibleModal>
 
       <ComplaintDetailDrawer complaint={selected} onClose={() => setSelected(null)} />
     </div>

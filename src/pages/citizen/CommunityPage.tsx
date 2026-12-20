@@ -91,7 +91,11 @@ export const CommunityPage: React.FC = () => {
             const confirmedByMe = confirmations.some(
               (cf) => cf.complaint_id === c.id && cf.user_id === user?.id
             );
-            const names = [c.citizen_name, 'Karthik Rao', 'Meera S.', 'Arjun K.'];
+            const realConfirmers = confirmations
+              .filter((cf) => cf.complaint_id === c.id)
+              .map((cf) => cf.user_name);
+            const names = Array.from(new Set([c.citizen_name, ...realConfirmers]));
+            const extraCount = Math.max(0, c.confirmation_count - realConfirmers.length);
             return (
               <Card key={c.id} className="overflow-hidden flex flex-col cp-card-hover">
                 <div className="relative h-36 bg-slate-200 cursor-pointer" onClick={() => setSelected(c)}>
@@ -121,7 +125,7 @@ export const CommunityPage: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <AvatarFanOut
                         names={names}
-                        extraCount={Math.max(0, c.confirmation_count - 3)}
+                        extraCount={extraCount}
                       />
                       <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
                         {c.confirmation_count}

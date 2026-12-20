@@ -22,6 +22,8 @@ import { ROLE_LABEL } from '@/lib/constants';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageSwitcher, ThemeToggle } from '@/components/common/Controls';
 import { AssistantPanel } from '@/components/assistant/AssistantPanel';
+import { NotificationsPopover } from '@/components/common/NotificationsPopover';
+import { scopeComplaintsForAuthority } from '@/services/dataStore';
 import { cn, getInitials } from '@/lib/utils';
 
 export const AuthorityLayout: React.FC = () => {
@@ -31,23 +33,29 @@ export const AuthorityLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
 
-  const openCount = complaints.filter(
+  const scopedComplaints = user ? scopeComplaintsForAuthority(user, complaints) : [];
+  const scopedIds = new Set(scopedComplaints.map((c) => c.id));
+  const openCount = scopedComplaints.filter(
     (c) => !['resolved', 'withdrawn', 'rejected'].includes(c.status)
   ).length;
-  const pendingVerifyCount = resolutionEvidence.filter((e) => e.review_status === 'pending').length;
-  const dupFlagCount = complaints.filter((c) => c.is_duplicate_flagged).length;
+  const pendingVerifyCount = resolutionEvidence.filter(
+    (e) => e.review_status === 'pending' && scopedIds.has(e.complaint_id)
+  ).length;
+  const dupFlagCount = scopedComplaints.filter((c) => c.is_duplicate_flagged).length;
 
   const navItems = [
     { to: '/authority', label: 'Overview', icon: LayoutDashboard, end: true },
     { to: '/authority/map', label: 'Live Issue Map', icon: Map, badge: openCount },
-    { to: '/authority/complaints', label: 'All Complaints', icon: ClipboardList, badge: complaints.length },
+    { to: '/authority/complaints', label: 'All Complaints', icon: ClipboardList, badge: scopedComplaints.length },
     { to: '/authority/ai-insights', label: 'AI Insights', icon: Brain, badge: dupFlagCount || undefined, badgeColor: 'amber' as const },
     { to: '/authority/departments', label: 'Departments', icon: Building2 },
     { to: '/authority/workers', label: 'Worker Roster', icon: HardHat },
     { to: '/authority/verification', label: 'Resolution Verify', icon: CheckSquare, badge: pendingVerifyCount || undefined, badgeColor: 'red' as const },
     { to: '/authority/analytics', label: 'Analytics & Reports', icon: BarChart3 },
     { to: '/authority/accountability', label: 'Public Accountability', icon: Scale },
-    { to: '/authority/settings', label: 'Settings & Audit', icon: Settings },
+    ...(user?.role === 'admin'
+      ? [{ to: '/authority/settings', label: 'Settings & Audit', icon: Settings }]
+      : []),
   ];
 
   const handleGlobalSearch = (e: React.FormEvent) => {
@@ -68,7 +76,8 @@ export const AuthorityLayout: React.FC = () => {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+            aria-label="Close authority navigation"
+            className="lg:hidden rounded-lg p-1 text-slate-500 hover:bg-slate-100 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -137,7 +146,7 @@ export const AuthorityLayout: React.FC = () => {
           type="button"
           onClick={() => {
             logout();
-            navigate('/');
+            navigate('/login', { replace: true });
           }}
           className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors dark:text-slate-400 dark:hover:bg-red-950/40 cursor-pointer"
         >
@@ -194,6 +203,9 @@ export const AuthorityLayout: React.FC = () => {
               Live Hyderabad Ops
             </span>
             <LanguageSwitcher className="hidden md:inline-flex" />
+            <NotificationsPopover
+              onSelectComplaintId={(id) => navigate(`/authority/complaints?open=${encodeURIComponent(id)}`)}
+            />
             <ThemeToggle />
           </div>
         </header>

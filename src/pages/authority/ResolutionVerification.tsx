@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { reviewResolutionEvidence } from '@/services/dataStore';
+import { reviewResolutionEvidence, scopeComplaintsForAuthority } from '@/services/dataStore';
 import { EmptyState } from '@/components/common/Controls';
 import { CategoryBadge } from '@/components/common/Badges';
 import { Button, Card, Textarea } from '@/components/ui/primitives';
@@ -19,10 +19,20 @@ import { cn, formatDateTime } from '@/lib/utils';
 
 export const ResolutionVerification: React.FC = () => {
   const { user } = useAuth();
-  const { resolutionEvidence, complaints, resolutionReviews } = useData();
+  const { resolutionEvidence: allEvidence, complaints: allComplaints, resolutionReviews } = useData();
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<'pending' | 'all'>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const complaints = useMemo(
+    () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
+    [user, allComplaints]
+  );
+  const scopedIds = useMemo(() => new Set(complaints.map((c) => c.id)), [complaints]);
+  const resolutionEvidence = useMemo(
+    () => allEvidence.filter((e) => scopedIds.has(e.complaint_id)),
+    [allEvidence, scopedIds]
+  );
 
   const items = resolutionEvidence.filter((e) =>
     filter === 'pending' ? e.review_status === 'pending' : true

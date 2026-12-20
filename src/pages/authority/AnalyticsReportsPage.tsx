@@ -12,13 +12,37 @@ import {
   Legend,
 } from 'recharts';
 import { Download, BarChart3 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useTheme } from '@/contexts/ThemeContext';
+import { scopeComplaintsForAuthority } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES } from '@/lib/constants';
 import { exportToCsv } from '@/lib/utils';
 import { Button, Card } from '@/components/ui/primitives';
 
 export const AnalyticsReportsPage: React.FC = () => {
-  const { complaints, departments, feedback } = useData();
+  const { user } = useAuth();
+  const { theme } = useTheme();
+  const { complaints: allComplaints, departments: allDepartments, feedback } = useData();
+
+  const complaints = useMemo(
+    () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
+    [user, allComplaints]
+  );
+  const departments = useMemo(
+    () =>
+      user?.role === 'department_manager' && user.department_id
+        ? allDepartments.filter((d) => d.id === user.department_id)
+        : allDepartments,
+    [user, allDepartments]
+  );
+
+  const gridStroke = theme === 'dark' ? '#1e293b' : '#e2e8f0';
+  const tickColor = theme === 'dark' ? '#94a3b8' : '#64748b';
+  const tooltipStyle =
+    theme === 'dark'
+      ? { backgroundColor: '#0f172a', borderColor: '#334155', color: '#f1f5f9', borderRadius: 12, fontSize: 12 }
+      : { backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a', borderRadius: 12, fontSize: 12 };
 
   const byLocality = useMemo(
     () =>
@@ -101,11 +125,11 @@ export const AnalyticsReportsPage: React.FC = () => {
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={byLocality} layout="vertical" margin={{ left: 24 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="locality" tick={{ fontSize: 11 }} width={90} />
-                <Tooltip />
-                <Legend />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: tickColor }} />
+                <YAxis type="category" dataKey="locality" tick={{ fontSize: 11, fill: tickColor }} width={90} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Legend wrapperStyle={{ color: tickColor, fontSize: 12 }} />
                 <Bar dataKey="open" stackId="a" fill="#4F46E5" name="Open" radius={[0, 0, 0, 0]} />
                 <Bar dataKey="resolved" stackId="a" fill="#10B981" name="Resolved" radius={[0, 6, 6, 0]} />
               </BarChart>
@@ -120,12 +144,12 @@ export const AnalyticsReportsPage: React.FC = () => {
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={byCategory}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
-                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} domain={[0, 100]} />
-                <Tooltip />
-                <Legend />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: tickColor }} />
+                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: tickColor }} allowDecimals={false} />
+                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: tickColor }} domain={[0, 100]} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Legend wrapperStyle={{ color: tickColor, fontSize: 12 }} />
                 <Line yAxisId="left" type="monotone" dataKey="count" stroke="#4F46E5" strokeWidth={2.5} name="Complaints" />
                 <Line yAxisId="right" type="monotone" dataKey="avgPriority" stroke="#F59E0B" strokeWidth={2.5} name="Avg Priority" />
               </LineChart>
@@ -141,10 +165,10 @@ export const AnalyticsReportsPage: React.FC = () => {
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={deptComparison}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-              <Tooltip />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: tickColor }} />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: tickColor }} />
+              <Tooltip contentStyle={tooltipStyle} />
               <Bar dataKey="rate" fill="#0EA5E9" radius={[6, 6, 0, 0]} name="Resolution Rate %" />
             </BarChart>
           </ResponsiveContainer>

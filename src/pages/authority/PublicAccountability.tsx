@@ -32,15 +32,27 @@ export const PublicAccountability: React.FC = () => {
       const dFeedback = feedback.filter((f) =>
         list.some((c) => c.id === f.complaint_id)
       );
-      const satisfaction = dFeedback.length
+      const satisfaction: number | null = dFeedback.length
         ? dFeedback.reduce((s, f) => s + f.rating, 0) / dFeedback.length
-        : 4.2;
+        : null;
 
-      const rate = list.length ? resolved.length / list.length : 0.7;
-      const score = Math.min(
-        100,
-        Math.round(rate * 45 + (1 - (overdue.length / Math.max(1, pending.length))) * 30 + (satisfaction / 5) * 25)
-      );
+      const rate: number | null = list.length ? resolved.length / list.length : null;
+
+      // Compute weighted score using ONLY real available metrics (no fake defaults!)
+      let score: number | null = null;
+      if (rate !== null) {
+        const slaScore =
+          pending.length > 0 ? 1 - overdue.length / pending.length : 1;
+        if (satisfaction !== null) {
+          score = Math.min(
+            100,
+            Math.round(rate * 45 + slaScore * 30 + (satisfaction / 5) * 25)
+          );
+        } else {
+          // Renormalize weights cleanly across resolution rate (60%) & SLA (40%)
+          score = Math.min(100, Math.round(rate * 60 + slaScore * 40));
+        }
+      }
 
       return {
         dept: d,
@@ -91,16 +103,18 @@ export const PublicAccountability: React.FC = () => {
               </div>
               <div className="text-right">
                 <p className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">
-                  {item.score}
+                  {item.score !== null ? item.score : '—'}
                 </p>
-                <p className="text-[10px] uppercase font-semibold text-slate-400">Demo Index</p>
+                <p className="text-[10px] uppercase font-semibold text-slate-400">
+                  {item.score !== null ? 'Demo Index' : 'No data'}
+                </p>
               </div>
             </div>
 
             <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-500"
-                style={{ width: `${item.score}%`, backgroundColor: item.dept.color }}
+                style={{ width: `${item.score ?? 0}%`, backgroundColor: item.dept.color }}
               />
             </div>
 
@@ -130,7 +144,7 @@ export const PublicAccountability: React.FC = () => {
                 <p className="text-[10px] text-slate-500">Citizen Satisfaction</p>
                 <p className="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 flex items-center gap-1">
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  {item.satisfaction.toFixed(1)} / 5.0
+                  {item.satisfaction !== null ? `${item.satisfaction.toFixed(1)} / 5.0` : 'No ratings yet'}
                 </p>
               </div>
             </div>

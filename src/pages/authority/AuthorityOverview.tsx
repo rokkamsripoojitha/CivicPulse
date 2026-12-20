@@ -25,7 +25,10 @@ import {
   RefreshCw,
   TrendingUp,
 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useTheme } from '@/contexts/ThemeContext';
+import { scopeComplaintsForAuthority, scopeWorkersForAuthority } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES, SEVERITY_META } from '@/lib/constants';
 import { computePredictiveHotspots } from '@/services/aiEngine';
 import { InteractiveMap } from '@/components/map/InteractiveMap';
@@ -38,9 +41,34 @@ import { cn, formatHoursToReadable } from '@/lib/utils';
 import type { Complaint } from '@/types/database';
 
 export const AuthorityOverview: React.FC = () => {
-  const { complaints, departments, workers, refresh } = useData();
+  const { user } = useAuth();
+  const { theme } = useTheme();
+  const { complaints: allComplaints, departments, workers: allWorkers, refresh } = useData();
   const [selected, setSelected] = useState<Complaint | null>(null);
   const [showHeatmap, setShowHeatmap] = useState(false);
+
+  const complaints = useMemo(
+    () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
+    [user, allComplaints]
+  );
+  const workers = useMemo(
+    () => (user ? scopeWorkersForAuthority(user, allWorkers) : []),
+    [user, allWorkers]
+  );
+  const scopedDepartments = useMemo(
+    () =>
+      user?.role === 'department_manager' && user.department_id
+        ? departments.filter((d) => d.id === user.department_id)
+        : departments,
+    [user, departments]
+  );
+
+  const gridStroke = theme === 'dark' ? '#1e293b' : '#e2e8f0';
+  const tickColor = theme === 'dark' ? '#94a3b8' : '#64748b';
+  const tooltipStyle =
+    theme === 'dark'
+      ? { backgroundColor: '#0f172a', borderColor: '#334155', color: '#f1f5f9', borderRadius: 12, fontSize: 12 }
+      : { backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a', borderRadius: 12, fontSize: 12 };
 
   const stats = useMemo(() => {
     const valid = complaints.filter((c) => c.status !== 'withdrawn');
@@ -78,15 +106,30 @@ export const AuthorityOverview: React.FC = () => {
     [complaints]
   );
 
-  const trendData = useMemo(
-    () => [
-      { day: 'Wk 1', received: 5, resolved: 2 },
-      { day: 'Wk 2', received: 7, resolved: 4 },
-      { day: 'Wk 3', received: 4, resolved: 3 },
-      { day: 'Current', received: Math.max(6, stats.open), resolved: Math.max(3, stats.resolved) },
-    ],
-    [stats.open, stats.resolved]
-  );
+  // Computed directly from actual complaint timestamps (zero hardcoded mock series!)
+  const trendData = useMemo(() => {
+    const now = Date.now();
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const buckets = [
+      { label: '3w ago', start: now - 4 * weekMs, end: now - 3 * weekMs },
+      { label: '2w ago', start: now - 3 * weekMs, end: now - 2 * weekMs },
+      { label: 'Last wk', start: now - 2 * weekMs, end: now - weekMs },
+      { label: 'This wk', start: now - weekMs, end: now + 86400000 },
+    ];
+    return buckets.map((b) => ({
+      day: b.label,
+      received: complaints.filter((c) => {
+        if (c.status === 'withdrawn') return false;
+        const t = new Date(c.created_at).getTime();
+        return t >= b.start && t < b.end;
+      }).length,
+      resolved: complaints.filter((c) => {
+        if (c.status !== 'resolved' || !c.resolved_at) return false;
+        const t = new Date(c.resolved_at).getTime();
+        return t >= b.start && t < b.end;
+      }).length,
+    }));
+  }, [complaints]);
 
   const criticalQueue = useMemo(
     () =>
@@ -101,7 +144,7 @@ export const AuthorityOverview: React.FC = () => {
 
   const deptWorkload = useMemo(
     () =>
-      departments.map((d) => ({
+      scopedDepartments.map((d) => ({
         name: d.code,
         full: d.name,
         open: complaints.filter(
@@ -109,7 +152,7 @@ export const AuthorityOverview: React.FC = () => {
         ).length,
         resolved: complaints.filter((c) => c.department_id === d.id && c.status === 'resolved').length,
       })),
-    [departments, complaints]
+    [scopedDepartments, complaints]
   );
 
   return (
@@ -262,7 +305,7 @@ export const AuthorityOverview: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-2">
-              Hyderabad demo localities monitored across {departments.length} departments
+              Hyderabad demo localities monitored across {scopedDepartments.length} department{scopedDepartments.length === 1 ? '' : 's'}
             </p>
           </Card>
 
@@ -291,15 +334,15 @@ export const AuthorityOverview: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-5 p-5">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-4">
-            Complaint Trend (Demo Series)
+            Complaint Trend (Live Record Timestamps)
           </h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: tickColor }} />
+                <YAxis tick={{ fontSize: 11, fill: tickColor }} allowDecimals={false} />
+                <Tooltip contentStyle={tooltipStyle} />
                 <Area type="monotone" dataKey="received" stroke="#4F46E5" fill="#4F46E5" fillOpacity={0.14} strokeWidth={2} name="Received" />
                 <Area type="monotone" dataKey="resolved" stroke="#10B981" fill="#10B981" fillOpacity={0.14} strokeWidth={2} name="Resolved" />
               </AreaChart>
@@ -314,10 +357,10 @@ export const AuthorityOverview: React.FC = () => {
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={deptWorkload}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: tickColor }} />
+                <YAxis tick={{ fontSize: 11, fill: tickColor }} allowDecimals={false} />
+                <Tooltip contentStyle={tooltipStyle} />
                 <Bar dataKey="open" fill="#4F46E5" radius={[6, 6, 0, 0]} name="Open" />
                 <Bar dataKey="resolved" fill="#10B981" radius={[6, 6, 0, 0]} name="Resolved" />
               </BarChart>
@@ -337,7 +380,7 @@ export const AuthorityOverview: React.FC = () => {
                     <Cell key={idx} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip contentStyle={tooltipStyle} />
               </PieChart>
             </ResponsiveContainer>
           </div>

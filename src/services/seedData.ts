@@ -24,6 +24,7 @@ export interface StoredUserRecord {
 
 export interface CivicPulseDB {
   version: number;
+  nextComplaintSequence: number;
   users: StoredUserRecord[];
   departments: Department[];
   workers: Worker[];
@@ -54,6 +55,7 @@ export const DEMO_IMAGES = {
   drainage: '/images/drainage.jpg',
   infrastructure: '/images/pothole.jpg',
   repaired: '/images/repaired_road.jpg',
+  repaired_streetlight: '/images/repaired_streetlight.jpg',
 };
 
 export async function createSeedDatabase(): Promise<CivicPulseDB> {
@@ -69,7 +71,7 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
       manager_name: 'Srinivas Reddy',
       sla_hours: 24,
       contact_email: 'sanitation@civicpulse.demo',
-      active_workers: 4,
+      active_workers: 1,
       color: '#10B981',
       created_at: daysAgoIso(180),
     },
@@ -83,7 +85,7 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
       manager_name: 'Priya Sharma',
       sla_hours: 48,
       contact_email: 'roads@civicpulse.demo',
-      active_workers: 5,
+      active_workers: 2,
       color: '#4F46E5',
       created_at: daysAgoIso(180),
     },
@@ -96,7 +98,7 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
       manager_name: 'Mahesh Kumar',
       sla_hours: 24,
       contact_email: 'water@civicpulse.demo',
-      active_workers: 3,
+      active_workers: 1,
       color: '#0EA5E9',
       created_at: daysAgoIso(180),
     },
@@ -109,7 +111,7 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
       manager_name: 'Kavitha Devi',
       sla_hours: 36,
       contact_email: 'drainage@civicpulse.demo',
-      active_workers: 3,
+      active_workers: 1,
       color: '#F59E0B',
       created_at: daysAgoIso(180),
     },
@@ -122,7 +124,7 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
       manager_name: 'Arjun Varma',
       sla_hours: 36,
       contact_email: 'electrical@civicpulse.demo',
-      active_workers: 3,
+      active_workers: 1,
       color: '#8B5CF6',
       created_at: daysAgoIso(180),
     },
@@ -135,7 +137,7 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
       manager_name: 'Sunita Nair',
       sla_hours: 96,
       contact_email: 'general@civicpulse.demo',
-      active_workers: 2,
+      active_workers: 0,
       color: '#64748B',
       created_at: daysAgoIso(180),
     },
@@ -945,26 +947,25 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
     },
     {
       id: 'ev-103',
-      complaint_number: undefined,
       complaint_id: 'cmp-103',
       worker_id: 'wrk-5',
       worker_name: 'Lakshmi Narayana',
       before_image_url: DEMO_IMAGES.streetlight,
-      after_image_url: DEMO_IMAGES.repaired,
+      after_image_url: DEMO_IMAGES.repaired_streetlight,
       worker_notes: 'Replaced tripped MCB relay in feeder box and swapped 2 faulty LED luminaires. Lighting checked post-dusk.',
-      ai_assessment_status: 'uncertain_manual_review',
-      ai_confidence: 0.52,
-      ai_summary: 'Lighting conditions differ significantly between dusk report and daylight follow-up photo. Flagged for manual verification.',
+      ai_assessment_status: 'likely_improved',
+      ai_confidence: 0.76,
+      ai_summary: 'Dusk follow-up photo shows active LED illumination replacing the dark unlit pole. Recommended for authority visual confirmation.',
       ai_checks: [
-        { label: 'Same location / ambient context', passed: 'uncertain', detail: 'Ambient brightness differs sharply (dusk vs daylight).' },
-        { label: 'Visible surface / texture change', passed: 'uncertain', detail: 'Cannot confirm streetlight glow in daytime photo.' },
-        { label: 'Distinctness from original defect', passed: true, detail: 'New image submitted.' },
+        { label: 'Same location / ambient context', passed: true, detail: 'Both photographs captured under matching dusk ambient conditions.' },
+        { label: 'Visible surface / illumination change', passed: true, detail: 'Bright overhead luminaire glow clearly visible in after-repair photo.' },
+        { label: 'Distinctness from original defect', passed: true, detail: 'Fresh post-repair image submitted.' },
         { label: 'Worker field notes present', passed: true, detail: 'MCB & LED replacement documented.' },
       ],
       ai_provider: 'local_fallback',
       review_status: 'pending',
       submitted_at: daysAgoIso(0, 3),
-    } as ResolutionEvidence,
+    },
     {
       id: 'ev-106',
       complaint_id: 'cmp-106',
@@ -1102,6 +1103,16 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
       read: false,
       created_at: daysAgoIso(0, 4),
     },
+    {
+      id: 'ntf-7',
+      user_id: 'usr-manager',
+      title: 'Pending Roads Resolution Review',
+      message: 'CP-2026-107 (Kondapur school-gate pothole) has after-repair evidence awaiting Roads & Infrastructure approval.',
+      type: 'verification',
+      complaint_id: 'cmp-107',
+      read: false,
+      created_at: daysAgoIso(0, 4),
+    },
   ];
 
   const comments: ComplaintComment[] = [
@@ -1211,6 +1222,7 @@ export async function createSeedDatabase(): Promise<CivicPulseDB> {
 
   return {
     version: 1,
+    nextComplaintSequence: 119,
     users,
     departments,
     workers,

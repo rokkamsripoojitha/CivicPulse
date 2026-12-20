@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
@@ -22,6 +22,7 @@ import { useData } from '@/contexts/DataContext';
 import {
   addComplaintComment,
   assignComplaint,
+  canManageDepartment,
   overridePriority,
   toggleCommunityConfirmation,
   updateComplaintStatus,
@@ -62,8 +63,37 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
     ? complaints.find((c) => c.id === initialComplaint.id) || initialComplaint
     : null;
 
+  // Reset form state whenever a different complaint is opened (prevents stale leaks!)
+  useEffect(() => {
+    setCommentText('');
+    setIsInternal(false);
+    setAssignDept(complaint?.department_id || '');
+    setAssignWorker(complaint?.assigned_worker_id || '');
+    setAssignNote('');
+    setNextStatus('');
+    setStatusNote('');
+    setOverrideScore('');
+    setOverrideReason('');
+  }, [complaint?.id]);
+
+  // Escape key closes drawer
+  useEffect(() => {
+    if (!complaint) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [complaint, onClose]);
+
   const isAuthority = user?.role === 'admin' || user?.role === 'department_manager';
+  const canManageThisComplaint = user ? canManageDepartment(user, complaint?.department_id) : false;
   const isOwner = user?.id === complaint?.citizen_id;
+
+  const targetDeptId = assignDept || complaint?.department_id || '';
+  const deptWorkers = targetDeptId
+    ? workers.filter((w) => w.department_id === targetDeptId)
+    : workers;
 
   const history = complaint
     ? statusHistory
@@ -338,22 +368,22 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5" /> Resolution Progress Timeline
                 </h3>
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 mb-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-4">
                   {TIMELINE_STEPS.map((st, idx) => {
                     const completed = currentStepIdx >= idx;
                     return (
                       <div key={st} className="flex flex-col items-center text-center gap-1">
                         <div
                           className={cn(
-                            'flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold transition-colors',
+                            'flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-bold transition-colors',
                             completed
                               ? 'border-indigo-600 bg-indigo-600 text-white'
                               : 'border-slate-300 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900'
                           )}
                         >
-                          {completed ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx + 1}
+                          {completed ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
                         </div>
-                        <span className="text-[9px] leading-tight text-slate-600 dark:text-slate-400">
+                        <span className="text-[11px] sm:text-[10px] leading-tight text-slate-600 dark:text-slate-300">
                           {STATUS_META[st].label}
                         </span>
                       </div>
@@ -417,19 +447,28 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                 </div>
               )}
 
-              {/* Authority Management Controls */}
-              {isAuthority && (
+              {/* Authority Management Controls (strictly scoped by department!) */}
+              {isAuthority && canManageThisComplaint && (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900 space-y-4">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-600" />
                     Authority Operations
                   </h3>
 
-                  {/* Assign department & worker */}
+                  {/* Assign department & worker (workers filtered by selected department!) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <Select
-                      value={assignDept || complaint.department_id || ''}
-                      onChange={(e) => setAssignDept(e.target.value)}
+                      value={targetDeptId}
+                      disabled={user?.role === 'department_manager'}
+                      onChange={(e) => {
+                        const newDept = e.target.value;
+                        setAssignDept(newDept);
+                        // Clear worker selection if incompatible with newly chosen department
+                        const currentW = workers.find((w) => w.id === assignWorker);
+                        if (currentW && currentW.department_id !== newDept) {
+                          setAssignWorker('');
+                        }
+                      }}
                       aria-label="Assign department"
                     >
                       <option value="">Select department</option>
@@ -440,18 +479,25 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                       ))}
                     </Select>
                     <Select
-                      value={assignWorker || complaint.assigned_worker_id || ''}
+                      value={
+                        deptWorkers.some((w) => w.id === assignWorker) ? assignWorker : ''
+                      }
                       onChange={(e) => setAssignWorker(e.target.value)}
                       aria-label="Assign worker"
                     >
                       <option value="">Unassigned worker</option>
-                      {workers.map((w) => (
+                      {deptWorkers.map((w) => (
                         <option key={w.id} value={w.id}>
                           {w.full_name} ({w.status})
                         </option>
                       ))}
                     </Select>
                   </div>
+                  {targetDeptId && deptWorkers.length === 0 && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                      No workers currently registered in this department.
+                    </p>
+                  )}
                   <div className="flex gap-2">
                     <Input
                       placeholder="Assignment note (optional)"

@@ -132,7 +132,7 @@ export const CitizenDashboard: React.FC = () => {
         ].map((kpi) => (
           <motion.div key={kpi.label} variants={staggerItem}>
             <SpotlightCard className={cn('p-4 border', kpi.border)}>
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     {kpi.label}

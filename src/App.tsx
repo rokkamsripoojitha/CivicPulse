@@ -7,6 +7,8 @@ import { DataProvider } from '@/contexts/DataContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { ROLE_HOME_ROUTE } from '@/lib/constants';
+import { supabaseConfigError } from '@/lib/supabase';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import type { UserRole } from '@/types/database';
 
 // Layouts
@@ -67,8 +69,30 @@ const RequireRole: React.FC<{ allow: UserRole[]; children: React.ReactNode }> = 
 };
 
 export function App() {
+  if (supabaseConfigError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-6 dark:bg-slate-950">
+        <div className="max-w-lg w-full rounded-2xl border border-red-200 bg-white p-6 shadow-xl dark:border-red-900 dark:bg-slate-900 space-y-3">
+          <h1 className="text-lg font-bold text-red-700 dark:text-red-400">
+            Supabase Configuration Error
+          </h1>
+          <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+            {supabaseConfigError}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Check your <code className="font-mono">.env.local</code> file (see{' '}
+            <code className="font-mono">.env.example</code> and{' '}
+            <code className="font-mono">docs/SUPABASE_SETUP.md</code>). Set{' '}
+            <code className="font-mono">VITE_DATA_MODE=demo</code> explicitly to use local Demo Mode.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <MotionConfig reducedMotion="user">
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
       <ThemeProvider>
         <LanguageProvider>
           <AuthProvider>
@@ -116,7 +140,14 @@ export function App() {
                     <Route path="verification" element={<ResolutionVerification />} />
                     <Route path="analytics" element={<AnalyticsReportsPage />} />
                     <Route path="accountability" element={<PublicAccountability />} />
-                    <Route path="settings" element={<AuthoritySettings />} />
+                    <Route
+                      path="settings"
+                      element={
+                        <RequireRole allow={['admin']}>
+                          <AuthoritySettings />
+                        </RequireRole>
+                      }
+                    />
                   </Route>
 
                   {/* Field Worker Portal */}
@@ -141,6 +172,7 @@ export function App() {
         </LanguageProvider>
       </ThemeProvider>
     </MotionConfig>
+    </ErrorBoundary>
   );
 }
 

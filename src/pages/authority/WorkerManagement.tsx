@@ -1,16 +1,32 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { HardHat, MapPin, Phone, Plus, Star, Mail } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { addWorker, updateWorkerStatus } from '@/services/dataStore';
+import {
+  addWorker,
+  scopeWorkersForAuthority,
+  updateWorkerStatus,
+} from '@/services/dataStore';
+import { AccessibleModal } from '@/components/common/AccessibleModal';
 import { Button, Card, Input, Label, Select } from '@/components/ui/primitives';
 import { cn, getInitials } from '@/lib/utils';
 import type { Worker } from '@/types/database';
 
 export const WorkerManagement: React.FC = () => {
   const { user } = useAuth();
-  const { workers, departments, complaints } = useData();
+  const { workers: allWorkers, departments: allDepartments, complaints } = useData();
+  const workers = useMemo(
+    () => (user ? scopeWorkersForAuthority(user, allWorkers) : []),
+    [user, allWorkers]
+  );
+  const departments = useMemo(
+    () =>
+      user?.role === 'department_manager' && user.department_id
+        ? allDepartments.filter((d) => d.id === user.department_id)
+        : allDepartments,
+    [user, allDepartments]
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -44,8 +60,12 @@ export const WorkerManagement: React.FC = () => {
 
   const handleStatusChange = async (w: Worker, status: Worker['status']) => {
     if (!user) return;
-    await updateWorkerStatus(user, w.id, status);
-    toast.success(`${w.full_name} marked ${status.replace('_', ' ')}.`);
+    try {
+      await updateWorkerStatus(user, w.id, status);
+      toast.success(`${w.full_name} marked ${status.replace('_', ' ')}.`);
+    } catch (err: any) {
+      toast.error(err.message);
+    }
   };
 
   return (
@@ -139,51 +159,59 @@ export const WorkerManagement: React.FC = () => {
         })}
       </div>
 
-      {/* Add Worker Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-          <form
-            onSubmit={handleAdd}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-          >
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Add Field Worker</h3>
+      {/* Accessible Add Worker Modal */}
+      <AccessibleModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Add Field Worker"
+        subtitle="Creates a roster entry inside your permitted department scope."
+      >
+        <form onSubmit={handleAdd} className="space-y-4">
+          <div>
+            <Label htmlFor="wrk-name">Full Name *</Label>
+            <Input id="wrk-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label>Full Name *</Label>
-              <Input required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Email *</Label>
-                <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <div>
-                <Label>Phone *</Label>
-                <Input required value={phone} onChange={(e) => setPhone(e.target.value)} />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Department</Label>
-                <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </Select>
-              </div>
-              <div>
-                <Label>Zone</Label>
-                <Input value={zone} onChange={(e) => setZone(e.target.value)} required />
-              </div>
+              <Label htmlFor="wrk-email">Email *</Label>
+              <Input id="wrk-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div>
-              <Label>Designation</Label>
-              <Input value={designation} onChange={(e) => setDesignation(e.target.value)} required />
+              <Label htmlFor="wrk-phone">Phone *</Label>
+              <Input id="wrk-phone" required value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button type="submit">Add Worker</Button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="wrk-dept">Department</Label>
+              <Select
+                id="wrk-dept"
+                value={departments.some((d) => d.id === deptId) ? deptId : departments[0]?.id || ''}
+                onChange={(e) => setDeptId(e.target.value)}
+              >
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </Select>
             </div>
-          </form>
-        </div>
-      )}
+            <div>
+              <Label htmlFor="wrk-zone">Zone</Label>
+              <Input id="wrk-zone" value={zone} onChange={(e) => setZone(e.target.value)} required />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="wrk-desig">Designation</Label>
+            <Input id="wrk-desig" value={designation} onChange={(e) => setDesignation(e.target.value)} required />
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Note: In Demo Mode this adds a roster entry for assignment tracking (login accounts are provisioned separately by administrators).
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button type="submit">Add Worker</Button>
+          </div>
+        </form>
+      </AccessibleModal>
     </div>
   );
 };

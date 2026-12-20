@@ -1,17 +1,24 @@
 import React from 'react';
 import { toast } from 'sonner';
 import { Brain, Database, RotateCcw, Settings, ShieldCheck } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { isEdgeAiEnabled, isSupabaseConfigured } from '@/lib/supabase';
+import { isEdgeAiEnabled, isSupabaseConfigured, isSupabaseDataConnected } from '@/lib/supabase';
 import { formatDateTime } from '@/lib/utils';
 import { Button, Card } from '@/components/ui/primitives';
 
 export const AuthoritySettings: React.FC = () => {
-  const { auditLogs, resetDemoData } = useData();
+  const { user } = useAuth();
+  const { auditLogs, resetDemoData, realtimeConnected } = useData();
 
   const handleReset = async () => {
-    await resetDemoData();
-    toast.success('Demo database reset to fresh Hyderabad seed state.');
+    if (!user) return;
+    try {
+      await resetDemoData(user);
+      toast.success('Demo database reset to fresh Hyderabad seed state.');
+    } catch (err: any) {
+      toast.error(err.message);
+    }
   };
 
   return (
@@ -25,9 +32,11 @@ export const AuthoritySettings: React.FC = () => {
             Integration health, security configuration, and immutable authority action trail.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleReset}>
-          <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Data
-        </Button>
+        {!isSupabaseDataConnected && (
+          <Button variant="outline" size="sm" onClick={handleReset}>
+            <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Data
+          </Button>
+        )}
       </div>
 
       {/* Integration Status Cards */}
@@ -35,15 +44,27 @@ export const AuthoritySettings: React.FC = () => {
         <Card className="p-5 space-y-2">
           <div className="flex items-center justify-between">
             <Database className="w-5 h-5 text-indigo-600" />
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-              {isSupabaseConfigured ? 'CONNECTED' : 'LOCAL DEMO'}
+            <span
+              className={
+                isSupabaseDataConnected
+                  ? 'rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700'
+                  : 'rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800'
+              }
+            >
+              {isSupabaseDataConnected
+                ? 'CONNECTED'
+                : isSupabaseConfigured
+                  ? 'ENV DETECTED · DEMO'
+                  : 'LOCAL DEMO'}
             </span>
           </div>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">Database & Storage</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {isSupabaseConfigured
-              ? 'Connected to live Supabase PostgreSQL with Row Level Security.'
-              : 'Running persistent localStorage relational store. Set VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY to connect cloud Supabase.'}
+            {isSupabaseDataConnected
+              ? `Connected to live Supabase PostgreSQL + Private Storage (Signed URLs) · Realtime: ${realtimeConnected ? 'Subscribed' : 'Connecting'}.`
+              : isSupabaseConfigured
+                ? 'Supabase env variables detected while VITE_DATA_MODE=demo. Running explicit local Demo Mode (localStorage + IndexedDB).'
+                : 'Running explicit Demo Mode (localStorage metadata + IndexedDB image storage). No cloud Supabase database is connected.'}
           </p>
         </Card>
 

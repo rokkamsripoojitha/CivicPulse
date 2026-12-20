@@ -4,7 +4,7 @@ import { Brain, Copy, Flame, Info, ShieldCheck, TrendingDown, TrendingUp, Minus 
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { computePredictiveHotspots } from '@/services/aiEngine';
-import { dismissDuplicateFlag } from '@/services/dataStore';
+import { dismissDuplicateFlag, scopeComplaintsForAuthority } from '@/services/dataStore';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/common/Badges';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
 import { Button, Card } from '@/components/ui/primitives';
@@ -13,8 +13,13 @@ import type { Complaint } from '@/types/database';
 
 export const AIInsightsPage: React.FC = () => {
   const { user } = useAuth();
-  const { complaints } = useData();
+  const { complaints: allComplaints } = useData();
   const [selected, setSelected] = useState<Complaint | null>(null);
+
+  const complaints = useMemo(
+    () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
+    [user, allComplaints]
+  );
 
   const hotspots = useMemo(() => computePredictiveHotspots(complaints), [complaints]);
   const duplicates = useMemo(

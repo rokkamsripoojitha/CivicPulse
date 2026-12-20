@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Flame, Layers, MapPin, Search } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { scopeComplaintsForAuthority } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES, SEVERITY_META } from '@/lib/constants';
 import { InteractiveMap } from '@/components/map/InteractiveMap';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
@@ -9,7 +11,19 @@ import { Button, Card, Input, Select } from '@/components/ui/primitives';
 import type { Complaint, IssueCategory, IssueSeverity } from '@/types/database';
 
 export const LiveIssueMapPage: React.FC = () => {
-  const { complaints, departments } = useData();
+  const { user } = useAuth();
+  const { complaints: allComplaints, departments: allDepartments } = useData();
+  const complaints = useMemo(
+    () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
+    [user, allComplaints]
+  );
+  const departments = useMemo(
+    () =>
+      user?.role === 'department_manager' && user.department_id
+        ? allDepartments.filter((d) => d.id === user.department_id)
+        : allDepartments,
+    [user, allDepartments]
+  );
   const [locality, setLocality] = useState('all');
   const [category, setCategory] = useState<'all' | IssueCategory>('all');
   const [severity, setSeverity] = useState<'all' | IssueSeverity>('all');

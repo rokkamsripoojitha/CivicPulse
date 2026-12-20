@@ -4,13 +4,23 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 
+const allowedOrigin = Deno.env.get('ALLOWED_ORIGIN') || '*';
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': allowedOrigin,
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  // Require Bearer JWT header (verify_jwt is enabled by default in Supabase Edge Functions)
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return new Response(
+      JSON.stringify({ error: 'Authentication required.' }),
+      { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
 
   try {
     const apiKey = Deno.env.get('GEMINI_API_KEY');
@@ -51,9 +61,24 @@ Return ONLY valid JSON:
       }
     );
 
+    if (!res.ok) {
+      return new Response(
+        JSON.stringify({ error: 'Upstream Gemini error', status: res.status, fallbackRequired: true }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const payload = await res.json();
     const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-    const parsed = JSON.parse(rawText);
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON returned from model.', fallbackRequired: true }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     return new Response(
       JSON.stringify({

@@ -5,13 +5,14 @@ import { toast } from 'sonner';
 import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck, KeyRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { DEMO_ACCOUNTS, ROLE_HOME_ROUTE } from '@/lib/constants';
+import { AccessibleModal } from '@/components/common/AccessibleModal';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { ThemeToggle } from '@/components/common/Controls';
 import { Button, Input, Label } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
 export const LoginPage: React.FC = () => {
-  const { login, isDemoMode } = useAuth();
+  const { login, isDemoMode, supabaseEnvDetected, requestPasswordReset } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,15 +51,19 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleReset = (e: React.FormEvent) => {
+  const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetEmail.includes('@')) {
       toast.error('Please enter a valid email address.');
       return;
     }
-    toast.success('In production Supabase mode, a password reset link has been sent to ' + resetEmail);
-    setResetOpen(false);
-    setResetEmail('');
+    try {
+      await requestPasswordReset(resetEmail);
+      setResetOpen(false);
+      setResetEmail('');
+    } catch (err: any) {
+      toast.error(err.message || 'Unable to send reset email.');
+    }
   };
 
   return (
@@ -211,8 +216,13 @@ export const LoginPage: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                {supabaseEnvDetected && (
+                  <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    Supabase environment variables detected, but live Auth/DB integration is not wired in this build — explicit Demo Mode remains active.
+                  </p>
+                )}
                 <p className="mt-2.5 text-[10px] text-slate-500 dark:text-slate-400">
-                  Evaluation only — demo credentials are disabled in production Supabase deployments.
+                  Evaluation only — local demo auth must never be used for production authorization.
                 </p>
               </div>
             )}
@@ -220,32 +230,33 @@ export const LoginPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Password reset modal */}
-      {resetOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Reset password</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Enter your registered email to receive password recovery instructions.
-            </p>
-            <form onSubmit={handleReset} className="mt-4 space-y-3">
-              <Input
-                type="email"
-                required
-                placeholder="you@example.com"
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-              />
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setResetOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm">Send link</Button>
-              </div>
-            </form>
+      {/* Accessible Password reset modal */}
+      <AccessibleModal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Reset password"
+        subtitle="Password recovery email requires live Supabase Auth."
+      >
+        <form onSubmit={handleReset} className="space-y-3">
+          <Input
+            type="email"
+            required
+            placeholder="you@example.com"
+            aria-label="Recovery email address"
+            value={resetEmail}
+            onChange={(e) => setResetEmail(e.target.value)}
+          />
+          <p className="text-[11px] text-slate-500">
+            In Demo Mode no email is sent. Demo account password is <code className="font-mono font-semibold">Demo@1234</code>.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setResetOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">Send link</Button>
           </div>
-        </div>
-      )}
+        </form>
+      </AccessibleModal>
     </div>
   );
 };

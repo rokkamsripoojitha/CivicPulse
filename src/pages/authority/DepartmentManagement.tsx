@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Building2, Clock, Mail, Users, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/common/Badges';
@@ -8,13 +9,26 @@ import { cn } from '@/lib/utils';
 import type { Complaint } from '@/types/database';
 
 export const DepartmentManagement: React.FC = () => {
-  const { departments, complaints, workers } = useData();
-  const [selectedDeptId, setSelectedDeptId] = useState<string>(departments[1]?.id || departments[0]?.id || '');
+  const { user } = useAuth();
+  const { departments: allDepartments, complaints, workers } = useData();
+  const departments = useMemo(
+    () =>
+      user?.role === 'department_manager' && user.department_id
+        ? allDepartments.filter((d) => d.id === user.department_id)
+        : allDepartments,
+    [user, allDepartments]
+  );
+  const [selectedDeptId, setSelectedDeptId] = useState<string>(
+    departments[0]?.id || ''
+  );
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
 
-  const activeDept = departments.find((d) => d.id === selectedDeptId);
+  const effectiveDeptId = departments.some((d) => d.id === selectedDeptId)
+    ? selectedDeptId
+    : departments[0]?.id || '';
+  const activeDept = departments.find((d) => d.id === effectiveDeptId);
   const deptComplaints = complaints
-    .filter((c) => c.department_id === selectedDeptId && c.status !== 'withdrawn')
+    .filter((c) => c.department_id === effectiveDeptId && c.status !== 'withdrawn')
     .sort((a, b) => b.priority_score - a.priority_score);
 
   return (

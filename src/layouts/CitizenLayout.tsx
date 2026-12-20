@@ -168,7 +168,7 @@ export const CitizenLayout: React.FC = () => {
               type="button"
               onClick={() => {
                 logout();
-                navigate('/');
+                navigate('/login', { replace: true });
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer"
             >
@@ -192,7 +192,8 @@ export const CitizenLayout: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                    aria-label="Close navigation menu"
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -230,7 +231,7 @@ export const CitizenLayout: React.FC = () => {
                   type="button"
                   onClick={() => {
                     logout();
-                    navigate('/');
+                    navigate('/login', { replace: true });
                   }}
                   className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
                 >

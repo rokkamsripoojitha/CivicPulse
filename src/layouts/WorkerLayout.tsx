@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { HardHat, LogOut } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { NotificationsPopover } from '@/components/common/NotificationsPopover';
 import { ThemeToggle } from '@/components/common/Controls';
 import { AssistantPanel } from '@/components/assistant/AssistantPanel';
 import { getInitials } from '@/lib/utils';
@@ -21,6 +22,7 @@ export const WorkerLayout: React.FC = () => {
           </span>
         </div>
         <div className="flex items-center gap-2.5">
+          <NotificationsPopover />
           <ThemeToggle />
           <div className="hidden sm:flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 py-1.5 dark:bg-slate-800">
             <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-600 text-[10px] font-bold text-white">
@@ -34,7 +36,7 @@ export const WorkerLayout: React.FC = () => {
             type="button"
             onClick={() => {
               logout();
-              navigate('/');
+              navigate('/login', { replace: true });
             }}
             aria-label="Sign out"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:border-slate-700 dark:text-slate-300 cursor-pointer"

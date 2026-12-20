@@ -416,31 +416,85 @@ CREATE POLICY "departments_read_all" ON public.departments FOR SELECT USING (TRU
 CREATE POLICY "departments_admin_write" ON public.departments FOR ALL
   USING (public.current_user_role() = 'admin');
 
--- Profiles: users read/update own; admins & managers read scope
+-- Profiles: users read/update own; admins read all; department managers see own dept only
+DROP POLICY IF EXISTS "profiles_select_own_or_admin" ON public.profiles;
 CREATE POLICY "profiles_select_own_or_admin" ON public.profiles FOR SELECT
-  USING (id = auth.uid() OR public.current_user_role() IN ('admin', 'department_manager'));
+  USING (
+    id = auth.uid()
+    OR public.current_user_role() = 'admin'
+    OR (public.current_user_role() = 'department_manager' AND department_id = public.current_user_department())
+  );
 CREATE POLICY "profiles_update_own" ON public.profiles FOR UPDATE
   USING (id = auth.uid()) WITH CHECK (id = auth.uid());
 
--- Workers: readable by authorities; worker sees self
+-- Workers: readable by authorities within scope; worker sees self
+DROP POLICY IF EXISTS "workers_select_scope" ON public.workers;
 CREATE POLICY "workers_select_scope" ON public.workers FOR SELECT
   USING (
     profile_id = auth.uid()
     OR public.current_user_role() = 'admin'
     OR (public.current_user_role() = 'department_manager' AND department_id = public.current_user_department())
   );
+DROP POLICY IF EXISTS "workers_admin_manage" ON public.workers;
 CREATE POLICY "workers_admin_manage" ON public.workers FOR ALL
-  USING (public.current_user_role() IN ('admin', 'department_manager'));
+  USING (
+    public.current_user_role() = 'admin'
+    OR (public.current_user_role() = 'department_manager' AND department_id = public.current_user_department())
+  )
+  WITH CHECK (
+    public.current_user_role() = 'admin'
+    OR (public.current_user_role() = 'department_manager' AND department_id = public.current_user_department())
+  );
 
--- Complaints: scoped by role
+-- Complaints: strict scoped access on base table (NO public PII leak!)
+-- Public anonymous/citizen discovery MUST query public.public_complaints_view instead.
+DROP POLICY IF EXISTS "complaints_select_scope" ON public.complaints;
 CREATE POLICY "complaints_select_scope" ON public.complaints FOR SELECT
   USING (
     citizen_id = auth.uid()
     OR public.current_user_role() = 'admin'
-    OR (public.current_user_role() = 'department_manager' AND (department_id = public.current_user_department() OR department_id IS NULL))
+    OR (public.current_user_role() = 'department_manager' AND department_id = public.current_user_department())
     OR (public.current_user_role() = 'worker' AND assigned_worker_id IN (SELECT id FROM public.workers WHERE profile_id = auth.uid()))
-    OR status NOT IN ('withdrawn', 'rejected')
   );
+
+-- Prevent citizens from mutating official workflow fields directly via REST API
+CREATE OR REPLACE FUNCTION public.enforce_citizen_complaint_update_guard()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF public.current_user_role() = 'citizen' THEN
+    IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status <> 'withdrawn' THEN
+      RAISE EXCEPTION 'Citizens cannot change official complaint status.';
+    END IF;
+    IF NEW.priority_score IS DISTINCT FROM OLD.priority_score
+       OR NEW.priority_level IS DISTINCT FROM OLD.priority_level
+       OR NEW.department_id IS DISTINCT FROM OLD.department_id
+       OR NEW.assigned_worker_id IS DISTINCT FROM OLD.assigned_worker_id THEN
+      RAISE EXCEPTION 'Citizens cannot modify official priority or assignment fields.';
+    END IF;
+  END IF;
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS trg_citizen_complaint_guard ON public.complaints;
+CREATE TRIGGER trg_citizen_complaint_guard
+BEFORE UPDATE ON public.complaints
+FOR EACH ROW EXECUTE FUNCTION public.enforce_citizen_complaint_update_guard();
+
+-- Auto-update timestamps on departments & workers
+CREATE OR REPLACE FUNCTION public.touch_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_departments_touch ON public.departments;
+CREATE TRIGGER trg_departments_touch BEFORE UPDATE ON public.departments FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+DROP TRIGGER IF EXISTS trg_workers_touch ON public.workers;
+CREATE TRIGGER trg_workers_touch BEFORE UPDATE ON public.workers FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
 
 CREATE POLICY "complaints_citizen_insert" ON public.complaints FOR INSERT
   WITH CHECK (citizen_id = auth.uid());
@@ -500,8 +554,12 @@ CREATE POLICY "notifications_own" ON public.notifications FOR ALL
 -- AI Analysis & Audit logs: admin / manager read
 CREATE POLICY "ai_analysis_read" ON public.ai_analysis FOR SELECT
   USING (public.current_user_role() IN ('admin', 'department_manager'));
+-- AI Analysis & Audit logs: admin reads all; managers read scoped
+DROP POLICY IF EXISTS "audit_logs_admin_read" ON public.audit_logs;
 CREATE POLICY "audit_logs_admin_read" ON public.audit_logs FOR SELECT
-  USING (public.current_user_role() IN ('admin', 'department_manager'));
+  USING (public.current_user_role() = 'admin');
+CREATE POLICY "audit_logs_service_insert" ON public.audit_logs FOR INSERT
+  WITH CHECK (actor_id = auth.uid());
 
 -- ------------------------------------------------------------------------------
 -- STORAGE BUCKETS (Images with MIME + 5MB size limit)
@@ -512,7 +570,16 @@ VALUES
   ('resolution-evidence', 'resolution-evidence', TRUE, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO NOTHING;
 
+DROP POLICY IF EXISTS "storage_public_read" ON storage.objects;
 CREATE POLICY "storage_public_read" ON storage.objects FOR SELECT
   USING (bucket_id IN ('complaint-images', 'resolution-evidence'));
-CREATE POLICY "storage_auth_upload" ON storage.objects FOR INSERT
-  WITH CHECK (bucket_id IN ('complaint-images', 'resolution-evidence') AND auth.role() = 'authenticated');
+
+-- Storage upload scope: citizens may upload complaint-images; only workers/authorities upload resolution-evidence
+DROP POLICY IF EXISTS "storage_auth_upload" ON storage.objects;
+CREATE POLICY "storage_complaint_images_upload" ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'complaint-images' AND auth.role() = 'authenticated');
+CREATE POLICY "storage_resolution_evidence_upload" ON storage.objects FOR INSERT
+  WITH CHECK (
+    bucket_id = 'resolution-evidence'
+    AND public.current_user_role() IN ('worker', 'admin', 'department_manager')
+  );

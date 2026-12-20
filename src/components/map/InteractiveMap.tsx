@@ -311,8 +311,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       </MapContainer>
 
       {pickerMode && (
-        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-[400] rounded-full bg-slate-900/85 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur">
-          Click anywhere on the map to adjust the exact issue pin
+        <div className="pointer-events-none absolute top-2.5 left-12 right-2.5 z-[400] flex justify-center">
+          <span className="rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-medium text-white shadow-lg backdrop-blur text-center leading-tight">
+            Click map to adjust pin
+          </span>
         </div>
       )}
     </div>
