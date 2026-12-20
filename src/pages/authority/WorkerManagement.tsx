@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { HardHat, MapPin, Phone, Plus, Star, Mail } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   addWorker,
   scopeWorkersForAuthority,
@@ -16,6 +17,9 @@ import type { Worker } from '@/types/database';
 export const WorkerManagement: React.FC = () => {
   const { user } = useAuth();
   const { workers: allWorkers, departments: allDepartments, complaints } = useData();
+  const { t } = useLanguage();
+  const workerStatusLabel = (s: Worker['status']) =>
+    s === 'available' ? t('wrk.statusAvailable') : s === 'busy' ? t('wrk.statusBusy') : t('wrk.statusOffDuty');
   const workers = useMemo(
     () => (user ? scopeWorkersForAuthority(user, allWorkers) : []),
     [user, allWorkers]
@@ -48,7 +52,7 @@ export const WorkerManagement: React.FC = () => {
         zone,
         status: 'available',
       });
-      toast.success(`Added ${fullName} to worker roster.`);
+      toast.success(t('wrk.addedToast', { name: fullName }));
       setModalOpen(false);
       setFullName('');
       setEmail('');
@@ -62,7 +66,7 @@ export const WorkerManagement: React.FC = () => {
     if (!user) return;
     try {
       await updateWorkerStatus(user, w.id, status);
-      toast.success(`${w.full_name} marked ${status.replace('_', ' ')}.`);
+      toast.success(t('wrk.statusToast', { name: w.full_name, status: workerStatusLabel(status) }));
     } catch (err: any) {
       toast.error(err.message);
     }
@@ -73,14 +77,14 @@ export const WorkerManagement: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <HardHat className="w-6 h-6 text-indigo-600" /> Field Worker Management
+            <HardHat className="w-6 h-6 text-indigo-600" /> {t('wrk.title')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Track crew availability, active task load, completed repairs, and ratings.
+            {t('wrk.subtitle')}
           </p>
         </div>
         <Button onClick={() => setModalOpen(true)}>
-          <Plus className="w-4 h-4" /> Add Field Worker
+          <Plus className="w-4 h-4" /> {t('wrk.addBtn')}
         </Button>
       </div>
 
@@ -116,12 +120,12 @@ export const WorkerManagement: React.FC = () => {
                         : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                   )}
                 >
-                  {w.status.replace('_', ' ')}
+                  {workerStatusLabel(w.status)}
                 </span>
               </div>
 
               <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
-                <p className="font-semibold text-slate-800 dark:text-slate-200">{dept?.name || 'General'}</p>
+                <p className="font-semibold text-slate-800 dark:text-slate-200">{dept?.name || t('wrk.general')}</p>
                 <p className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {w.zone}</p>
                 <p className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> {w.phone}</p>
                 <p className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> {w.email}</p>
@@ -130,17 +134,17 @@ export const WorkerManagement: React.FC = () => {
               <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center dark:bg-slate-800/60">
                 <div>
                   <p className="text-base font-bold text-indigo-600 tabular-nums">{activeTasks}</p>
-                  <p className="text-[10px] text-slate-500">Active</p>
+                  <p className="text-[10px] text-slate-500">{t('wrk.active')}</p>
                 </div>
                 <div>
                   <p className="text-base font-bold text-emerald-600 tabular-nums">{w.completed_count}</p>
-                  <p className="text-[10px] text-slate-500">Done</p>
+                  <p className="text-[10px] text-slate-500">{t('wrk.done')}</p>
                 </div>
                 <div>
                   <p className="text-base font-bold text-amber-500 tabular-nums inline-flex items-center gap-0.5">
                     <Star className="w-3 h-3 fill-amber-400" /> {w.avg_rating ? w.avg_rating.toFixed(1) : '—'}
                   </p>
-                  <p className="text-[10px] text-slate-500">Rating</p>
+                  <p className="text-[10px] text-slate-500">{t('wrk.rating')}</p>
                 </div>
               </div>
 
@@ -148,11 +152,11 @@ export const WorkerManagement: React.FC = () => {
                 className="h-8 text-xs"
                 value={w.status}
                 onChange={(e) => handleStatusChange(w, e.target.value as Worker['status'])}
-                aria-label={`Change status for ${w.full_name}`}
+                aria-label={t('wrk.statusAria', { name: w.full_name })}
               >
-                <option value="available">Available</option>
-                <option value="busy">Busy / Dispatched</option>
-                <option value="off_duty">Off Duty</option>
+                <option value="available">{t('wrk.statusAvailable')}</option>
+                <option value="busy">{t('wrk.statusBusy')}</option>
+                <option value="off_duty">{t('wrk.statusOffDuty')}</option>
               </Select>
             </Card>
           );
@@ -163,27 +167,27 @@ export const WorkerManagement: React.FC = () => {
       <AccessibleModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Add Field Worker"
-        subtitle="Creates a roster entry inside your permitted department scope."
+        title={t('wrk.modalTitle')}
+        subtitle={t('wrk.modalSub')}
       >
         <form onSubmit={handleAdd} className="space-y-4">
           <div>
-            <Label htmlFor="wrk-name">Full Name *</Label>
+            <Label htmlFor="wrk-name">{t('wrk.fullName')}</Label>
             <Input id="wrk-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="wrk-email">Email *</Label>
+              <Label htmlFor="wrk-email">{t('wrk.email')}</Label>
               <Input id="wrk-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div>
-              <Label htmlFor="wrk-phone">Phone *</Label>
+              <Label htmlFor="wrk-phone">{t('wrk.phone')}</Label>
               <Input id="wrk-phone" required value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="wrk-dept">Department</Label>
+              <Label htmlFor="wrk-dept">{t('wrk.department')}</Label>
               <Select
                 id="wrk-dept"
                 value={departments.some((d) => d.id === deptId) ? deptId : departments[0]?.id || ''}
@@ -195,20 +199,20 @@ export const WorkerManagement: React.FC = () => {
               </Select>
             </div>
             <div>
-              <Label htmlFor="wrk-zone">Zone</Label>
+              <Label htmlFor="wrk-zone">{t('wrk.zone')}</Label>
               <Input id="wrk-zone" value={zone} onChange={(e) => setZone(e.target.value)} required />
             </div>
           </div>
           <div>
-            <Label htmlFor="wrk-desig">Designation</Label>
+            <Label htmlFor="wrk-desig">{t('wrk.designation')}</Label>
             <Input id="wrk-desig" value={designation} onChange={(e) => setDesignation(e.target.value)} required />
           </div>
           <p className="text-[11px] text-slate-500">
-            Note: In Demo Mode this adds a roster entry for assignment tracking (login accounts are provisioned separately by administrators).
+            {t('wrk.demoNote')}
           </p>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit">Add Worker</Button>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>{t('common.cancel')}</Button>
+            <Button type="submit">{t('wrk.addSubmit')}</Button>
           </div>
         </form>
       </AccessibleModal>

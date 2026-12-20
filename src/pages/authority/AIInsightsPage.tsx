@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Brain, Copy, Flame, Info, ShieldCheck, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { computePredictiveHotspots } from '@/services/aiEngine';
 import { dismissDuplicateFlag, scopeComplaintsForAuthority } from '@/services/dataStore';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/common/Badges';
@@ -14,6 +15,7 @@ import type { Complaint } from '@/types/database';
 export const AIInsightsPage: React.FC = () => {
   const { user } = useAuth();
   const { complaints: allComplaints } = useData();
+  const { t } = useLanguage();
   const [selected, setSelected] = useState<Complaint | null>(null);
 
   const complaints = useMemo(
@@ -31,32 +33,28 @@ export const AIInsightsPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-          <Brain className="w-6 h-6 text-indigo-600" /> AI Insights & Predictive Hotspots
+          <Brain className="w-6 h-6 text-indigo-600" /> {t('ins.title')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Statistical recurrence clustering, duplicate-match review, and preventive maintenance guidance.
+          {t('ins.subtitle')}
         </p>
       </div>
 
       <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
         <Info className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
-        <span>
-          <strong>Transparency Note:</strong> Insights below are computed using deterministic
-          historical-frequency and spatial clustering on demo records — clearly distinguishing
-          observed patterns from verified future forecasts.
-        </span>
+        <span>{t('ins.transparencyNote')}</span>
       </div>
 
       {/* Duplicate Review Queue */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Copy className="w-4 h-4 text-amber-500" /> Duplicate Matches Awaiting Authority Review ({duplicates.length})
+            <Copy className="w-4 h-4 text-amber-500" /> {t('ins.dupQueueTitle', { count: duplicates.length })}
           </h2>
         </div>
         {duplicates.length === 0 ? (
           <p className="text-xs text-slate-500 py-3">
-            No pending duplicate-flagged complaints right now.
+            {t('ins.noDuplicates')}
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -72,21 +70,21 @@ export const AIInsightsPage: React.FC = () => {
                       <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300">
                         {dup.complaint_number}
                       </span>
-                      <span className="text-xs text-slate-500">may duplicate</span>
+                      <span className="text-xs text-slate-500">{t('ins.mayDuplicate')}</span>
                       <span className="font-mono text-xs font-bold text-indigo-600">
-                        {parent?.complaint_number || 'Nearby ticket'}
+                        {parent?.complaint_number || t('ins.nearbyTicket')}
                       </span>
                     </div>
                     <p className="text-xs font-semibold text-slate-900 dark:text-white">{dup.title}</p>
                     {parent && (
                       <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                        Existing ticket: {parent.title} ({parent.confirmation_count} confirmations)
+                        {t('ins.existingTicket', { title: parent.title, count: parent.confirmation_count })}
                       </p>
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Button size="sm" variant="outline" onClick={() => setSelected(dup)}>
-                      Inspect
+                      {t('common.inspect')}
                     </Button>
                     <Button
                       size="sm"
@@ -94,10 +92,10 @@ export const AIInsightsPage: React.FC = () => {
                       onClick={async () => {
                         if (!user) return;
                         await dismissDuplicateFlag(user, dup.id);
-                        toast.success('Flag cleared — marked as distinct issue.');
+                        toast.success(t('ins.distinctToast'));
                       }}
                     >
-                      <ShieldCheck className="w-3.5 h-3.5" /> Keep Distinct
+                      <ShieldCheck className="w-3.5 h-3.5" /> {t('ins.keepDistinct')}
                     </Button>
                   </div>
                 </div>
@@ -110,7 +108,7 @@ export const AIInsightsPage: React.FC = () => {
       {/* Recurring Hotspots Grid */}
       <div className="space-y-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Flame className="w-4 h-4 text-rose-500" /> Recurring Issue Hotspots ({hotspots.length})
+          <Flame className="w-4 h-4 text-rose-500" /> {t('ins.hotspotsTitle', { count: hotspots.length })}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {hotspots.map((h) => {
@@ -133,7 +131,7 @@ export const AIInsightsPage: React.FC = () => {
                               : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                         )}
                       >
-                        {h.recurrenceRisk} risk
+                        {t('ins.riskLabel', { risk: h.recurrenceRisk })}
                       </span>
                     </div>
                   </div>
@@ -141,7 +139,7 @@ export const AIInsightsPage: React.FC = () => {
                     <p className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
                       {h.complaintCount}
                     </p>
-                    <p className="text-[10px] text-slate-500">reports ({h.unresolvedCount} open)</p>
+                    <p className="text-[10px] text-slate-500">{t('ins.reportsOpen', { open: h.unresolvedCount })}</p>
                   </div>
                 </div>
 
@@ -156,13 +154,13 @@ export const AIInsightsPage: React.FC = () => {
                           : 'text-slate-400'
                     )}
                   />
-                  <span className="capitalize">Recent trend: <strong>{h.trend}</strong></span>
+                  <span className="capitalize">{t('ins.recentTrend')} <strong>{h.trend}</strong></span>
                   <span>·</span>
-                  <span>Avg severity index: {h.avgSeverityScore}/40</span>
+                  <span>{t('ins.avgSeverity', { score: h.avgSeverityScore })}</span>
                 </div>
 
                 <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs text-slate-700 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-300">
-                  <strong className="text-indigo-700 dark:text-indigo-300">Preventive Maintenance:</strong>{' '}
+                  <strong className="text-indigo-700 dark:text-indigo-300">{t('ins.preventiveTitle')}</strong>{' '}
                   {h.recommendation}
                 </div>
                 <p className="text-[10px] text-slate-400">{h.basisNote}</p>
@@ -175,7 +173,7 @@ export const AIInsightsPage: React.FC = () => {
       {/* Explainable priority distribution */}
       <Card className="p-5 space-y-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-          Top AI-Prioritized Open Reports
+          {t('ins.topPriorityTitle')}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {complaints

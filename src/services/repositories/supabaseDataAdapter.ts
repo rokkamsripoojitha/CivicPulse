@@ -503,6 +503,7 @@ export function createSupabaseDataAdapter(client: SupabaseClient): DataRepositor
         category: cmp.category,
         description: cmp.description,
         workerNotes,
+        language: actor.preferred_language || 'en',
       });
 
       const { error } = await client.from('resolution_evidence').insert({

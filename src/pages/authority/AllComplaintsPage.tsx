@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ArrowUpDown, Download, Eye, Search, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   bulkAssignComplaints,
   bulkUpdateComplaintStatus,
@@ -19,6 +20,7 @@ import type { Complaint, ComplaintStatus, IssueCategory, IssueSeverity } from '@
 export const AllComplaintsPage: React.FC = () => {
   const { user } = useAuth();
   const { complaints: allComplaints, departments } = useData();
+  const { t, categoryLabel, severityLabel, statusLabel } = useLanguage();
   const [params, setParams] = useSearchParams();
 
   const complaints = useMemo(
@@ -139,14 +141,14 @@ export const AllComplaintsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            All Complaints
+            {t('authority.allComplaintsTitle')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {filtered.length} matching records · click any row to inspect timeline, priority & assign.
+            {t('authority.allComplaintsSubtitle')} ({filtered.length})
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleExport}>
-          <Download className="w-3.5 h-3.5" /> Export CSV
+          <Download className="w-3.5 h-3.5" /> {t('common.exportCsv')}
         </Button>
       </div>
 
@@ -155,26 +157,26 @@ export const AllComplaintsPage: React.FC = () => {
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
-            placeholder="Search ID, title, locality..."
+            placeholder={t('complaints.searchPlaceholder')}
             className="pl-9 h-9 text-xs"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setPage(1); }}
           />
         </div>
         <Select className="h-9 text-xs" value={category} onChange={(e) => { setCategory(e.target.value as any); setPage(1); }}>
-          <option value="all">All categories</option>
-          {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          <option value="all">{t('common.all')} · {t('common.category')}</option>
+          {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{categoryLabel(c.id)}</option>)}
         </Select>
         <Select className="h-9 text-xs" value={severity} onChange={(e) => { setSeverity(e.target.value as any); setPage(1); }}>
-          <option value="all">All severities</option>
+          <option value="all">{t('common.all')} · {t('common.severity')}</option>
           {(Object.keys(SEVERITY_META) as IssueSeverity[]).map((s) => (
-            <option key={s} value={s}>{SEVERITY_META[s].label}</option>
+            <option key={s} value={s}>{severityLabel(s)}</option>
           ))}
         </Select>
         <Select className="h-9 text-xs" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as any); setPage(1); }}>
-          <option value="all">All statuses</option>
+          <option value="all">{t('common.all')} · {t('common.status')}</option>
           {(Object.keys(STATUS_META) as ComplaintStatus[]).map((st) => (
-            <option key={st} value={st}>{STATUS_META[st].label}</option>
+            <option key={st} value={st}>{statusLabel(st)}</option>
           ))}
         </Select>
         <Select className="h-9 text-xs" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>

@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
 import { Info, Scale, Star, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { isDemoModeActive } from '@/lib/supabase';
 import { formatHoursToReadable } from '@/lib/utils';
 import { Card } from '@/components/ui/primitives';
 
 export const PublicAccountability: React.FC = () => {
   const { departments, complaints, feedback } = useData();
+  const { t } = useLanguage();
 
   const cards = useMemo(() => {
     return departments.map((d) => {
@@ -72,21 +74,18 @@ export const PublicAccountability: React.FC = () => {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-          <Scale className="w-6 h-6 text-indigo-600" /> Public Accountability Scorecards
+          <Scale className="w-6 h-6 text-indigo-600" /> {t('authority.accountabilityTitle')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Transparent department-level SLA responsiveness and citizen satisfaction metrics.
+          {t('authority.accountabilitySubtitle')}
         </p>
       </div>
 
       <div className="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-200">
         <Info className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600" />
         <span>
-          <strong>Disclaimer:</strong>{' '}
-          {isDemoModeActive
-            ? 'Scores shown below are calculated from illustrative demo data inside CivicPulse and do '
-            : 'Scores shown below are calculated from current CivicPulse database records and do '}
-          <strong>not</strong> represent official government or GHMC rankings.
+          <strong>{t('acct.disclaimerTitle')}</strong>{' '}
+          {isDemoModeActive ? t('acct.disclaimerDemo') : t('acct.disclaimerLive')}
         </span>
       </div>
 
@@ -110,7 +109,11 @@ export const PublicAccountability: React.FC = () => {
                   {item.score !== null ? item.score : '—'}
                 </p>
                 <p className="text-[10px] uppercase font-semibold text-slate-400">
-                  {item.score !== null ? (isDemoModeActive ? 'Demo Index' : 'Service Index') : 'No data'}
+                  {item.score !== null
+                    ? isDemoModeActive
+                      ? t('authority.demoIndex')
+                      : t('authority.serviceIndex')
+                    : t('common.noData')}
                 </p>
               </div>
             </div>
@@ -124,31 +127,31 @@ export const PublicAccountability: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/60">
-                <p className="text-[10px] text-slate-500">Received / Resolved</p>
+                <p className="text-[10px] text-slate-500">{t('authority.receivedResolved')}</p>
                 <p className="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                   {item.received} / {item.resolved}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/60">
-                <p className="text-[10px] text-slate-500">Avg Resolution Time</p>
+                <p className="text-[10px] text-slate-500">{t('authority.avgResolution')}</p>
                 <p className="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-indigo-500" />
                   {formatHoursToReadable(item.avgHours)}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/60">
-                <p className="text-[10px] text-slate-500">Pending / Overdue</p>
+                <p className="text-[10px] text-slate-500">{t('authority.pendingOverdue')}</p>
                 <p className="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 flex items-center gap-1">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
                   {item.pending} / <span className={item.overdue > 0 ? 'text-red-600' : ''}>{item.overdue}</span>
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/60">
-                <p className="text-[10px] text-slate-500">Citizen Satisfaction</p>
+                <p className="text-[10px] text-slate-500">{t('authority.citizenSatisfaction')}</p>
                 <p className="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 flex items-center gap-1">
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  {item.satisfaction !== null ? `${item.satisfaction.toFixed(1)} / 5.0` : 'No ratings yet'}
+                  {item.satisfaction !== null ? `${item.satisfaction.toFixed(1)} / 5.0` : t('authority.noRatings')}
                 </p>
               </div>
             </div>

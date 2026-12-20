@@ -14,6 +14,7 @@ import {
 import { Download, BarChart3 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { scopeComplaintsForAuthority } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES } from '@/lib/constants';
@@ -23,6 +24,7 @@ import { Button, Card } from '@/components/ui/primitives';
 export const AnalyticsReportsPage: React.FC = () => {
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { t, categoryLabel } = useLanguage();
   const { complaints: allComplaints, departments: allDepartments, feedback } = useData();
 
   const complaints = useMemo(
@@ -66,12 +68,12 @@ export const AnalyticsReportsPage: React.FC = () => {
           ? Math.round(list.reduce((s, c) => s + c.priority_score, 0) / list.length)
           : 0;
         return {
-          name: cat.shortLabel,
+          name: categoryLabel(cat.id, true),
           count: list.length,
           avgPriority,
         };
       }),
-    [complaints]
+    [complaints, categoryLabel]
   );
 
   const deptComparison = useMemo(
@@ -106,21 +108,21 @@ export const AnalyticsReportsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-indigo-600" /> Analytics & Reports
+            <BarChart3 className="w-6 h-6 text-indigo-600" /> {t('ana.title')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Operational KPIs across localities, categories, and departments (avg citizen rating: {avgRating}★).
+            {t('ana.subtitle', { rating: avgRating })}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleExport}>
-          <Download className="w-3.5 h-3.5" /> Export Locality CSV
+          <Download className="w-3.5 h-3.5" /> {t('ana.exportBtn')}
         </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-4">
-            Open vs Resolved by Hyderabad Locality
+            {t('ana.byLocalityTitle')}
           </h2>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -130,8 +132,8 @@ export const AnalyticsReportsPage: React.FC = () => {
                 <YAxis type="category" dataKey="locality" tick={{ fontSize: 11, fill: tickColor }} width={90} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Legend wrapperStyle={{ color: tickColor, fontSize: 12 }} />
-                <Bar dataKey="open" stackId="a" fill="#4F46E5" name="Open" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="resolved" stackId="a" fill="#10B981" name="Resolved" radius={[0, 6, 6, 0]} />
+                <Bar dataKey="open" stackId="a" fill="#4F46E5" name={t('ov.openSeries')} radius={[0, 0, 0, 0]} />
+                <Bar dataKey="resolved" stackId="a" fill="#10B981" name={t('ov.resolvedSeries')} radius={[0, 6, 6, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -139,7 +141,7 @@ export const AnalyticsReportsPage: React.FC = () => {
 
         <Card className="p-5">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-4">
-            Category Volume vs Avg AI Priority Score
+            {t('ana.byCategoryTitle')}
           </h2>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -150,8 +152,8 @@ export const AnalyticsReportsPage: React.FC = () => {
                 <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: tickColor }} domain={[0, 100]} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Legend wrapperStyle={{ color: tickColor, fontSize: 12 }} />
-                <Line yAxisId="left" type="monotone" dataKey="count" stroke="#4F46E5" strokeWidth={2.5} name="Complaints" />
-                <Line yAxisId="right" type="monotone" dataKey="avgPriority" stroke="#F59E0B" strokeWidth={2.5} name="Avg Priority" />
+                <Line yAxisId="left" type="monotone" dataKey="count" stroke="#4F46E5" strokeWidth={2.5} name={t('ana.complaintsSeries')} />
+                <Line yAxisId="right" type="monotone" dataKey="avgPriority" stroke="#F59E0B" strokeWidth={2.5} name={t('ana.avgPrioritySeries')} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -160,7 +162,7 @@ export const AnalyticsReportsPage: React.FC = () => {
 
       <Card className="p-5">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-4">
-          Department Resolution Rate (%)
+          {t('ana.deptRateTitle')}
         </h2>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -169,7 +171,7 @@ export const AnalyticsReportsPage: React.FC = () => {
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: tickColor }} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: tickColor }} />
               <Tooltip contentStyle={tooltipStyle} />
-              <Bar dataKey="rate" fill="#0EA5E9" radius={[6, 6, 0, 0]} name="Resolution Rate %" />
+              <Bar dataKey="rate" fill="#0EA5E9" radius={[6, 6, 0, 0]} name={t('ana.rateSeries')} />
             </BarChart>
           </ResponsiveContainer>
         </div>

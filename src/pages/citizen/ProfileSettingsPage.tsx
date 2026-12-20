@@ -9,7 +9,7 @@ import type { SupportedLanguage } from '@/types/database';
 
 export const ProfileSettingsPage: React.FC = () => {
   const { user, updateProfile } = useAuth();
-  const { language, setLanguage } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   const { theme, setTheme } = useTheme();
 
   const [fullName, setFullName] = useState(user?.full_name || '');
@@ -42,33 +42,33 @@ export const ProfileSettingsPage: React.FC = () => {
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Profile & Settings
+          {t('settings.profileHeading')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Manage your language, theme, notification preferences, and privacy settings.
+          {t('settings.profileSubtitle')}
         </p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-5">
         <Card className="p-6 space-y-4">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <User className="w-4 h-4 text-indigo-600" /> Personal Details
+            <User className="w-4 h-4 text-indigo-600" /> {t('profile.personalDetails')}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Label>Full name</Label>
+              <Label>{t('auth.fullName')}</Label>
               <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
             </div>
             <div>
-              <Label>Email (read-only)</Label>
+              <Label>{t('auth.email')}</Label>
               <Input value={user?.email || ''} disabled />
             </div>
             <div>
-              <Label>Phone (optional)</Label>
+              <Label>{t('auth.phoneOptional')}</Label>
               <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 ..." />
             </div>
             <div>
-              <Label>Default Locality</Label>
+              <Label>{t('common.locality')}</Label>
               <Select value={locality} onChange={(e) => setLocality(e.target.value)}>
                 {HYDERABAD_LOCALITIES.map((l) => (
                   <option key={l.name} value={l.name}>
@@ -81,13 +81,17 @@ export const ProfileSettingsPage: React.FC = () => {
         </Card>
 
         <Card className="p-6 space-y-4">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Appearance & Language</h2>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">{t('profile.appearanceLanguage')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Label>Preferred Language</Label>
+              <Label>{t('settings.languageLabel')}</Label>
               <Select
                 value={prefLang}
-                onChange={(e) => setPrefLang(e.target.value as SupportedLanguage)}
+                onChange={(e) => {
+                  const next = e.target.value as SupportedLanguage;
+                  setPrefLang(next);
+                  setLanguage(next);
+                }}
               >
                 {(Object.keys(LANGUAGE_LABELS) as SupportedLanguage[]).map((code) => (
                   <option key={code} value={code}>
@@ -95,19 +99,20 @@ export const ProfileSettingsPage: React.FC = () => {
                   </option>
                 ))}
               </Select>
+              <p className="mt-1 text-[11px] text-slate-400">{t('settings.languageHint')}</p>
             </div>
             <div>
-              <Label>Theme</Label>
+              <Label>{t('profile.themeLabel')}</Label>
               <Select value={theme} onChange={(e) => setTheme(e.target.value as 'light' | 'dark')}>
-                <option value="light">Light Mode</option>
-                <option value="dark">Dark Mode</option>
+                <option value="light">{t('profile.lightMode')}</option>
+                <option value="dark">{t('profile.darkMode')}</option>
               </Select>
             </div>
           </div>
 
           <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             <label className="flex items-center justify-between text-sm cursor-pointer">
-              <span className="text-slate-700 dark:text-slate-300">Status & resolution notifications</span>
+              <span className="text-slate-700 dark:text-slate-300">{t('settings.notificationsEnabled')}</span>
               <input
                 type="checkbox"
                 checked={notifEnabled}
@@ -116,7 +121,7 @@ export const ProfileSettingsPage: React.FC = () => {
               />
             </label>
             <label className="flex items-center justify-between text-sm cursor-pointer">
-              <span className="text-slate-700 dark:text-slate-300">Nearby civic issue alerts</span>
+              <span className="text-slate-700 dark:text-slate-300">{t('settings.nearbyAlertsEnabled')}</span>
               <input
                 type="checkbox"
                 checked={alertsEnabled}
@@ -130,13 +135,13 @@ export const ProfileSettingsPage: React.FC = () => {
         <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
           <span className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-emerald-600 shrink-0" />
-            Exact street addresses and contact info are masked from public complaint listings.
+            {t('profile.privacyBanner')}
           </span>
         </div>
 
         <div className="flex justify-end">
           <Button type="submit" loading={saving}>
-            <Save className="w-4 h-4" /> Save Preferences
+            <Save className="w-4 h-4" /> {t('settings.saveChanges')}
           </Button>
         </div>
       </form>

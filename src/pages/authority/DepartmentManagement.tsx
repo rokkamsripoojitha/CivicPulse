@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Building2, Clock, Mail, Users, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/common/Badges';
 import { Card } from '@/components/ui/primitives';
@@ -11,6 +12,7 @@ import type { Complaint } from '@/types/database';
 export const DepartmentManagement: React.FC = () => {
   const { user } = useAuth();
   const { departments: allDepartments, complaints, workers } = useData();
+  const { t } = useLanguage();
   const departments = useMemo(
     () =>
       user?.role === 'department_manager' && user.department_id
@@ -35,10 +37,10 @@ export const DepartmentManagement: React.FC = () => {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Department Management
+          {t('dept.title')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Monitor SLA targets, team capacity, and route tickets across {departments.length} municipal departments.
+          {t('dept.subtitle', { count: departments.length })}
         </p>
       </div>
 
@@ -72,11 +74,11 @@ export const DepartmentManagement: React.FC = () => {
                   </span>
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">{d.name}</h3>
-                    <p className="text-[11px] text-slate-500">Lead: {d.manager_name || 'Unassigned'}</p>
+                    <p className="text-[11px] text-slate-500">{t('dept.lead', { name: d.manager_name || t('dept.unassigned') })}</p>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  <Clock className="w-3 h-3" /> {d.sla_hours}h SLA
+                  <Clock className="w-3 h-3" /> {t('dept.slaTag', { hours: d.sla_hours })}
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-3">
@@ -85,15 +87,15 @@ export const DepartmentManagement: React.FC = () => {
               <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
                 <div>
                   <p className="text-lg font-extrabold text-amber-600 tabular-nums">{open}</p>
-                  <p className="text-[10px] text-slate-500">Open</p>
+                  <p className="text-[10px] text-slate-500">{t('dept.open')}</p>
                 </div>
                 <div>
                   <p className="text-lg font-extrabold text-emerald-600 tabular-nums">{resolved}</p>
-                  <p className="text-[10px] text-slate-500">Resolved</p>
+                  <p className="text-[10px] text-slate-500">{t('dept.resolved')}</p>
                 </div>
                 <div>
                   <p className="text-lg font-extrabold text-indigo-600 tabular-nums">{dWorkers.length}</p>
-                  <p className="text-[10px] text-slate-500">Crew</p>
+                  <p className="text-[10px] text-slate-500">{t('dept.crew')}</p>
                 </div>
               </div>
             </button>
@@ -106,11 +108,11 @@ export const DepartmentManagement: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-indigo-600" /> {activeDept.name} Queue ({deptComplaints.length})
+                <Building2 className="w-4 h-4 text-indigo-600" /> {t('dept.queueTitle', { name: activeDept.name, count: deptComplaints.length })}
               </h2>
               <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> {activeDept.contact_email}</span>
-                <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" /> Lead: {activeDept.manager_name}</span>
+                <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" /> {t('dept.lead', { name: activeDept.manager_name || t('dept.unassigned') })}</span>
               </div>
             </div>
             <div className="flex gap-1.5">
@@ -120,7 +122,7 @@ export const DepartmentManagement: React.FC = () => {
 
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {deptComplaints.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-500">No complaints currently routed to {activeDept.name}.</p>
+              <p className="p-6 text-center text-xs text-slate-500">{t('dept.emptyQueue', { name: activeDept.name })}</p>
             ) : (
               deptComplaints.map((c) => (
                 <button

@@ -76,17 +76,21 @@ serve(async (req) => {
       afterMimeType,
       category,
       description,
+      language = 'en',
     } = await req.json();
 
     const resolvedBeforeMime = beforeMimeType || mimeType;
     const resolvedAfterMime = afterMimeType || mimeType;
+    const langName =
+      language === 'hi' ? 'Hindi (हिन्दी)' : language === 'te' ? 'Telugu (తెలుగు)' : 'English';
 
     const prompt = `You are CivicPulse Resolution Verifier. Compare the BEFORE complaint photo (first image) and AFTER repair photo (second image) for a "${category}" issue: "${description}".
 Never claim proof conclusively. Flag uncertain or mismatched images for manual review.
+Write summary and checks[].label / checks[].detail in ${langName}.
 Return ONLY valid JSON:
 - assessmentStatus ("likely_improved" | "uncertain_manual_review" | "issue_persists" | "unrelated_image")
 - confidence (0.0 to 1.0)
-- summary (concise 1-2 sentences)
+- summary (concise 1-2 sentences in ${langName})
 - checks (array of 4 objects: { label, passed: true | false | "uncertain", detail })`;
 
     const geminiModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';

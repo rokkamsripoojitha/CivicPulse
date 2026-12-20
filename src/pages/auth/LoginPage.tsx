@@ -4,15 +4,17 @@ import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck, KeyRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { DEMO_ACCOUNTS, ROLE_HOME_ROUTE } from '@/lib/constants';
 import { AccessibleModal } from '@/components/common/AccessibleModal';
 import { BrandLogo } from '@/components/common/BrandLogo';
-import { ThemeToggle } from '@/components/common/Controls';
+import { LanguageSwitcher, ThemeToggle } from '@/components/common/Controls';
 import { Button, Input, Label } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
 export const LoginPage: React.FC = () => {
   const { login, isDemoMode, supabaseEnvDetected, requestPasswordReset } = useAuth();
+  const { t, roleLabel } = useLanguage();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,7 +32,7 @@ export const LoginPage: React.FC = () => {
       const profile = await login(email, password);
       navigate(ROLE_HOME_ROUTE[profile.role], { replace: true });
     } catch (err: any) {
-      setError(err.message || 'Sign-in failed.');
+      setError(err.message || t('login.failed'));
     } finally {
       setBusy(false);
     }
@@ -54,7 +56,7 @@ export const LoginPage: React.FC = () => {
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetEmail.includes('@')) {
-      toast.error('Please enter a valid email address.');
+      toast.error(t('login.invalidEmail'));
       return;
     }
     try {
@@ -62,7 +64,7 @@ export const LoginPage: React.FC = () => {
       setResetOpen(false);
       setResetEmail('');
     } catch (err: any) {
-      toast.error(err.message || 'Unable to send reset email.');
+      toast.error(err.message || t('login.resetError'));
     }
   };
 
@@ -79,25 +81,23 @@ export const LoginPage: React.FC = () => {
         </Link>
         <div className="relative z-10 space-y-5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-indigo-100">
-            <ShieldCheck className="w-3.5 h-3.5" /> Role-Based Secure Access
+            <ShieldCheck className="w-3.5 h-3.5" /> {t('login.badge')}
           </span>
           <h1 className="text-3xl font-bold leading-tight">
-            One platform uniting citizens, municipal officers, and field crews.
+            {t('login.brandTitle')}
           </h1>
           <p className="text-sm text-indigo-200 leading-relaxed">
-            Sign in to be routed automatically to your authorized portal — Citizen Dashboard,
-            Municipal Operations Overview, Department Queue, or Field Crew Tasks.
+            {t('login.brandDesc')}
           </p>
           <div className="rounded-2xl border border-white/15 bg-white/5 p-4 text-xs text-indigo-100 space-y-1.5">
-            <p className="font-semibold text-white">Security Guarantee</p>
+            <p className="font-semibold text-white">{t('login.securityTitle')}</p>
             <p className="opacity-85">
-              Self-registration strictly grants Citizen access. Municipal Administrator, Department
-              Manager, and Field Worker roles are provisioned administratively.
+              {t('login.securityDesc')}
             </p>
           </div>
         </div>
         <p className="relative z-10 text-xs text-indigo-300">
-          CivicPulse · Hyderabad Pilot Demo
+          {t('login.footerPilot')}
         </p>
       </div>
 
@@ -109,18 +109,19 @@ export const LoginPage: React.FC = () => {
               <BrandLogo />
             </Link>
             <div className="ml-auto flex items-center gap-2">
+              <LanguageSwitcher />
               <ThemeToggle />
             </div>
           </div>
 
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
             <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Sign in to CivicPulse
+              {t('auth.welcomeBack')}
             </h2>
             <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-              Don’t have a citizen account?{' '}
+              {t('auth.noAccount')}{' '}
               <Link to="/register" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
-                Register here
+                {t('auth.createCitizenAccount')}
               </Link>
             </p>
 
@@ -132,7 +133,7 @@ export const LoginPage: React.FC = () => {
               )}
 
               <div>
-                <Label htmlFor="login-email">Email address</Label>
+                <Label htmlFor="login-email">{t('auth.email')}</Label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input
@@ -150,13 +151,13 @@ export const LoginPage: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <Label htmlFor="login-password" className="mb-0">Password</Label>
+                  <Label htmlFor="login-password" className="mb-0">{t('auth.password')}</Label>
                   <button
                     type="button"
                     onClick={() => setResetOpen(true)}
                     className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
                   >
-                    Forgot password?
+                    {t('auth.forgotPassword')}
                   </button>
                 </div>
                 <div className="relative">
@@ -183,7 +184,7 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <Button type="submit" size="lg" className="w-full" loading={busy}>
-                Sign in <ArrowRight className="w-4 h-4" />
+                {t('common.signIn')} <ArrowRight className="w-4 h-4" />
               </Button>
             </form>
 
@@ -192,7 +193,7 @@ export const LoginPage: React.FC = () => {
               <div className="mt-8 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/25">
                 <div className="flex items-center justify-between mb-2.5">
                   <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5" /> Local Demo Accounts
+                    <KeyRound className="w-3.5 h-3.5" /> {t('auth.demoQuickLogin')}
                   </p>
                   <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
                     Password: <code className="font-mono font-bold">Demo@1234</code>
@@ -209,7 +210,7 @@ export const LoginPage: React.FC = () => {
                         'rounded-xl border border-white bg-white px-3 py-2 text-left shadow-sm hover:border-indigo-300 hover:bg-indigo-50/40 transition-all cursor-pointer dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700'
                       )}
                     >
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">{acc.label}</p>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">{roleLabel(acc.role)}</p>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                         {acc.email}
                       </p>
@@ -234,15 +235,15 @@ export const LoginPage: React.FC = () => {
       <AccessibleModal
         open={resetOpen}
         onClose={() => setResetOpen(false)}
-        title="Reset password"
-        subtitle="Password recovery email requires live Supabase Auth."
+        title={t('auth.resetPasswordTitle')}
+        subtitle={t('auth.resetPasswordDesc')}
       >
         <form onSubmit={handleReset} className="space-y-3">
           <Input
             type="email"
             required
             placeholder="you@example.com"
-            aria-label="Recovery email address"
+            aria-label={t('auth.email')}
             value={resetEmail}
             onChange={(e) => setResetEmail(e.target.value)}
           />
@@ -251,9 +252,9 @@ export const LoginPage: React.FC = () => {
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setResetOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
-            <Button type="submit" size="sm">Send link</Button>
+            <Button type="submit" size="sm">{t('auth.sendResetLink')}</Button>
           </div>
         </form>
       </AccessibleModal>

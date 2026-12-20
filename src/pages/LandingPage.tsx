@@ -18,6 +18,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ROLE_HOME_ROUTE } from '@/lib/constants';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageSwitcher, ThemeToggle } from '@/components/common/Controls';
@@ -27,6 +28,7 @@ import { cn } from '@/lib/utils';
 
 export const LandingPage: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
 
@@ -57,10 +59,10 @@ export const LandingPage: React.FC = () => {
             <BrandLogo />
           </Link>
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <a href="#how-it-works" className="hover:text-indigo-600 transition-colors">How it works</a>
-            <a href="#ai-engine" className="hover:text-indigo-600 transition-colors">AI Engine</a>
-            <a href="#portals" className="hover:text-indigo-600 transition-colors">Portals</a>
-            <a href="#impact" className="hover:text-indigo-600 transition-colors">Demo Impact</a>
+            <a href="#how-it-works" className="hover:text-indigo-600 transition-colors">{t('landing.howItWorks')}</a>
+            <a href="#ai-engine" className="hover:text-indigo-600 transition-colors">{t('nav.aiInsights')}</a>
+            <a href="#portals" className="hover:text-indigo-600 transition-colors">{t('landing.ctaDemo')}</a>
+            <a href="#impact" className="hover:text-indigo-600 transition-colors">{t('landing.impactTitle')}</a>
           </nav>
           <div className="flex items-center gap-2">
             <LanguageSwitcher className="hidden sm:inline-flex" />
@@ -75,10 +77,10 @@ export const LandingPage: React.FC = () => {
                   to="/login"
                   className="hidden sm:inline-flex items-center px-3 py-1.5 text-sm font-medium text-slate-700 hover:text-indigo-600 dark:text-slate-300"
                 >
-                  Sign in
+                  {t('common.signIn')}
                 </Link>
                 <Button size="sm" onClick={() => navigate('/register')}>
-                  Get Started
+                  {t('common.createAccount')}
                 </Button>
               </>
             )}
@@ -111,7 +113,7 @@ export const LandingPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white px-3.5 py-1 text-xs font-semibold text-indigo-700 shadow-sm dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-300"
               >
                 <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                AI-Powered Municipal Civic Intelligence · Hyderabad Pilot
+                {t('landing.heroBadge')}
               </motion.div>
 
               <motion.h1
@@ -120,8 +122,8 @@ export const LandingPage: React.FC = () => {
                 transition={{ delay: 0.08 }}
                 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.08]"
               >
-                Smarter Cities.{' '}
-                <span className="text-indigo-600 dark:text-indigo-400">Faster Solutions.</span>
+                {t('landing.heroTitle')}{' '}
+                <span className="text-indigo-600 dark:text-indigo-400">{t('landing.heroHighlight')}</span>
               </motion.h1>
 
               <motion.p
@@ -130,9 +132,7 @@ export const LandingPage: React.FC = () => {
                 transition={{ delay: 0.14 }}
                 className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl"
               >
-                CivicPulse connects citizens and municipal corporations through AI issue detection,
-                duplicate clustering, explainable priority scoring, live geospatial heatmaps, and
-                verified before-and-after repair proof.
+                {t('land.heroDesc')}
               </motion.p>
 
               <motion.div
@@ -146,7 +146,7 @@ export const LandingPage: React.FC = () => {
                   className="inline-flex h-12 items-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-700 transition-colors cursor-pointer"
                 >
                   <Camera className="w-4 h-4" />
-                  Report an Issue
+                  {t('landing.ctaReport')}
                   <ArrowRight className="w-4 h-4" />
                 </MagneticButton>
                 <Link
@@ -154,19 +154,19 @@ export const LandingPage: React.FC = () => {
                   className="inline-flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  Authority Console Demo
+                  {t('land.authorityDemo')}
                 </Link>
               </motion.div>
 
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-xs text-slate-500 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" /> EN / HI / TE Multilingual
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {t('land.badgeMultilingual')}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Supabase + RLS Ready
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {t('land.badgeRls')}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Verified Before/After Proof
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {t('land.badgeProof')}
                 </span>
               </div>
             </div>
@@ -184,22 +184,22 @@ export const LandingPage: React.FC = () => {
                   <BrandLogo variant="light" className="scale-90 origin-left" />
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    18 Demo Cases Live
+                    {t('land.demoLive')}
                   </span>
                 </div>
 
                 {/* KPI row */}
                 <div className="grid grid-cols-3 gap-2.5 mb-3">
                   <div className="rounded-xl border border-red-100 bg-red-50/70 p-2.5 dark:border-red-900/40 dark:bg-red-950/30">
-                    <p className="text-[10px] font-medium text-red-700 dark:text-red-300">Critical</p>
+                    <p className="text-[10px] font-medium text-red-700 dark:text-red-300">{t('land.kpiCritical')}</p>
                     <p className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">3</p>
                   </div>
                   <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-2.5 dark:border-amber-900/40 dark:bg-amber-950/30">
-                    <p className="text-[10px] font-medium text-amber-800 dark:text-amber-300">In Progress</p>
+                    <p className="text-[10px] font-medium text-amber-800 dark:text-amber-300">{t('land.kpiProgress')}</p>
                     <p className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">4</p>
                   </div>
                   <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-2.5 dark:border-emerald-900/40 dark:bg-emerald-950/30">
-                    <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300">Verified</p>
+                    <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300">{t('land.kpiVerified')}</p>
                     <p className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">4</p>
                   </div>
                 </div>
@@ -209,27 +209,27 @@ export const LandingPage: React.FC = () => {
                   <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
                     <img
                       src="/images/pothole.jpg"
-                      alt="Sample reported pothole in Hyderabad"
+                      alt={t('land.beforeTitle')}
                       className="h-44 w-full object-cover"
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent p-3 text-white">
                       <span className="inline-block rounded bg-red-500 px-1.5 py-0.5 text-[9px] font-bold uppercase">
-                        Before · Score 91
+                        {t('land.beforeLabel')}
                       </span>
-                      <p className="text-xs font-semibold mt-1">Gachibowli Pothole</p>
+                      <p className="text-xs font-semibold mt-1">{t('land.beforeTitle')}</p>
                     </div>
                   </div>
                   <div className="relative overflow-hidden rounded-2xl border border-emerald-200 dark:border-emerald-800">
                     <img
                       src="/images/repaired_road.jpg"
-                      alt="Sample repaired asphalt patch"
+                      alt={t('land.afterTitle')}
                       className="h-44 w-full object-cover"
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent p-3 text-white">
                       <span className="inline-block rounded bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold uppercase">
-                        After · Verified
+                        {t('land.afterLabel')}
                       </span>
-                      <p className="text-xs font-semibold mt-1">Smooth Asphalt Inlay</p>
+                      <p className="text-xs font-semibold mt-1">{t('land.afterTitle')}</p>
                     </div>
                   </div>
                 </div>
@@ -237,10 +237,10 @@ export const LandingPage: React.FC = () => {
                 <div className="mt-3 flex items-center justify-between rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2.5 text-xs dark:border-indigo-900 dark:bg-indigo-950/40">
                   <span className="flex items-center gap-2 font-medium text-indigo-800 dark:text-indigo-200">
                     <Brain className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    AI Check: Likely Improved · 81% confidence
+                    {t('land.aiCheckBanner')}
                   </span>
                   <span className="text-[10px] font-semibold uppercase text-indigo-600 dark:text-indigo-300">
-                    Human Reviewed
+                    {t('land.humanReviewed')}
                   </span>
                 </div>
               </div>
@@ -254,39 +254,19 @@ export const LandingPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <ScrollReveal className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              End-to-End Lifecycle
+              {t('land.howEyebrow')}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              From photograph to verified resolution in four transparent steps
+              {t('land.howTitle')}
             </h2>
           </ScrollReveal>
 
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
-              {
-                step: '01',
-                icon: Camera,
-                title: 'Capture & Pin',
-                desc: 'Citizens upload or capture a photo in English, Hindi, or Telugu with GPS or manual map pin.',
-              },
-              {
-                step: '02',
-                icon: Brain,
-                title: 'AI Triage & Dedupe',
-                desc: 'Detects likely category & severity, checks nearby duplicates, and computes an explainable priority score.',
-              },
-              {
-                step: '03',
-                icon: MapPin,
-                title: 'Route & Dispatch',
-                desc: 'Authorities inspect live maps, assign departments & field crews with SLA deadlines and audit logs.',
-              },
-              {
-                step: '04',
-                icon: ClipboardCheck,
-                title: 'Proof & Feedback',
-                desc: 'Workers upload after-repair photos for AI-assisted human approval, then citizens rate the fix.',
-              },
+              { step: '01', icon: Camera, title: t('land.step1Title'), desc: t('land.step1Desc') },
+              { step: '02', icon: Brain, title: t('land.step2Title'), desc: t('land.step2Desc') },
+              { step: '03', icon: MapPin, title: t('land.step3Title'), desc: t('land.step3Desc') },
+              { step: '04', icon: ClipboardCheck, title: t('land.step4Title'), desc: t('land.step4Desc') },
             ].map((item, idx) => (
               <ScrollReveal key={item.step} delay={idx * 0.06}>
                 <SpotlightCard className="p-6 h-full">
@@ -314,25 +294,24 @@ export const LandingPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <ScrollReveal className="text-center max-w-2xl mx-auto">
             <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              AI Intelligence Engine
+              {t('land.aiEyebrow')}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Meaningful, transparent AI built into every workflow
+              {t('land.aiHeading')}
             </h2>
             <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
-              Secure Gemini Edge Functions when configured, with an honest local fallback engine so
-              every feature works seamlessly without exposing API keys.
+              {t('land.aiSub')}
             </p>
           </ScrollReveal>
 
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[
-              { icon: Sparkles, title: 'Image & Text Recognition', desc: 'Suggests category, severity, summary, and next action while allowing citizens to review or correct before submitting.' },
-              { icon: Users, title: 'Duplicate Detection', desc: 'Compares Haversine distance, category, text similarity, and recency so neighbors confirm existing issues instead of duplicating them.' },
-              { icon: ShieldCheck, title: 'Explainable Priority Score', desc: 'Transparent 0–100 breakdown factoring severity, safety, proximity to schools/hospitals, confirmations, age, and recurrence.' },
-              { icon: ClipboardCheck, title: 'Resolution Verification', desc: 'Compares before & after repair photographs, flags uncertain or mismatched submissions, and requires human authority sign-off.' },
-              { icon: Flame, title: 'Predictive Hotspots', desc: 'Clusters historical complaints to surface recurring problem corridors and recommend preventive maintenance schedules.' },
-              { icon: Globe, title: 'Multilingual Reporting', desc: 'Report comfortably in English, हिन्दी (Hindi), or తెలుగు (Telugu) with automatic English summary cues for staff.' },
+              { icon: Sparkles, title: t('land.feat1Title'), desc: t('land.feat1Desc') },
+              { icon: Users, title: t('land.feat2Title'), desc: t('land.feat2Desc') },
+              { icon: ShieldCheck, title: t('land.feat3Title'), desc: t('land.feat3Desc') },
+              { icon: ClipboardCheck, title: t('land.feat4Title'), desc: t('land.feat4Desc') },
+              { icon: Flame, title: t('land.feat5Title'), desc: t('land.feat5Desc') },
+              { icon: Globe, title: t('land.feat6Title'), desc: t('land.feat6Desc') },
             ].map((f, i) => (
               <ScrollReveal key={f.title} delay={i * 0.05}>
                 <SpotlightCard className="p-6 h-full">
@@ -353,10 +332,10 @@ export const LandingPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <ScrollReveal className="max-w-2xl mb-12">
             <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Role-Separated Experiences
+              {t('land.portalsEyebrow')}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Two purpose-built portals, enforced by RBAC & Row Level Security
+              {t('land.portalsTitle')}
             </h2>
           </ScrollReveal>
 
@@ -365,18 +344,18 @@ export const LandingPage: React.FC = () => {
             <ScrollReveal>
               <div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-white to-white p-8 h-full dark:border-indigo-900/60 dark:from-indigo-950/40 dark:via-slate-900 dark:to-slate-900">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 text-xs font-semibold text-white">
-                  <Smartphone className="w-3.5 h-3.5" /> Citizen Portal
+                  <Smartphone className="w-3.5 h-3.5" /> {t('land.citizenBadge')}
                 </span>
                 <h3 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
-                  Friendly, accessible & mobile-first
+                  {t('land.citizenTitle')}
                 </h3>
                 <ul className="mt-5 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
                   {[
-                    'Guided photo reporting with live AI analysis preview',
-                    'Real-time 8-stage complaint tracking timeline',
-                    'Nearby issues map with community confirmation voting',
-                    'Editable & withdrawable reports with Undo toast',
-                    'Post-resolution ratings & incomplete-repair reopening',
+                    t('land.citizenPt1'),
+                    t('land.citizenPt2'),
+                    t('land.citizenPt3'),
+                    t('land.citizenPt4'),
+                    t('land.citizenPt5'),
                   ].map((pt) => (
                     <li key={pt} className="flex items-start gap-2.5">
                       <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
@@ -387,7 +366,7 @@ export const LandingPage: React.FC = () => {
                 <div className="mt-7">
                   <Link to="/register">
                     <Button>
-                      Create Citizen Account <ArrowRight className="w-4 h-4" />
+                      {t('auth.createCitizenAccount')} <ArrowRight className="w-4 h-4" />
                     </Button>
                   </Link>
                 </div>
@@ -398,18 +377,18 @@ export const LandingPage: React.FC = () => {
             <ScrollReveal delay={0.08}>
               <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-900 via-[#0F2547] to-slate-900 p-8 h-full text-white">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-semibold text-indigo-100">
-                  <BarChart3 className="w-3.5 h-3.5" /> Municipal Authority Portal
+                  <BarChart3 className="w-3.5 h-3.5" /> {t('land.authorityBadge')}
                 </span>
                 <h3 className="mt-4 text-2xl font-bold">
-                  Executive operations & intelligence console
+                  {t('land.authorityTitle')}
                 </h3>
                 <ul className="mt-5 space-y-2.5 text-sm text-slate-200">
                   {[
-                    'Live clustered & heatmap city issue explorer',
-                    'Bulk triage table with explainable priority overrides',
-                    'Department routing, SLA deadlines & field worker roster',
-                    'Side-by-side before/after resolution verification queue',
-                    'Predictive hotspots, analytics suite & audit logs',
+                    t('land.authorityPt1'),
+                    t('land.authorityPt2'),
+                    t('land.authorityPt3'),
+                    t('land.authorityPt4'),
+                    t('land.authorityPt5'),
                   ].map((pt) => (
                     <li key={pt} className="flex items-start gap-2.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -420,7 +399,7 @@ export const LandingPage: React.FC = () => {
                 <div className="mt-7">
                   <Link to="/login">
                     <Button variant="outline" className="bg-white text-slate-900 hover:bg-indigo-50 border-white">
-                      Explore Demo Accounts <ArrowRight className="w-4 h-4" />
+                      {t('land.exploreDemos')} <ArrowRight className="w-4 h-4" />
                     </Button>
                   </Link>
                 </div>
@@ -436,16 +415,16 @@ export const LandingPage: React.FC = () => {
           <div className="rounded-3xl border border-indigo-200/80 bg-indigo-600 px-6 py-12 sm:px-12 text-white shadow-xl shadow-indigo-600/20">
             <div className="text-center mb-10">
               <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-100">
-                Simulated Pilot Metrics — Demo Data
+                {t('land.impactBadge')}
               </span>
-              <h2 className="mt-3 text-3xl font-bold">Built for measurable civic accountability</h2>
+              <h2 className="mt-3 text-3xl font-bold">{t('land.impactTitle')}</h2>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center">
               {[
-                { label: 'Demo Issues Seeded', value: 18, suffix: '' },
-                { label: 'Hyderabad Localities', value: 8, suffix: '' },
-                { label: 'Municipal Departments', value: 6, suffix: '' },
-                { label: 'Target SLA Adherence*', value: 94.2, decimals: 1, suffix: '%' },
+                { label: t('land.impactIssues'), value: 18, suffix: '' },
+                { label: t('land.impactLocalities'), value: 8, suffix: '' },
+                { label: t('land.impactDepts'), value: 6, suffix: '' },
+                { label: t('land.impactSla'), value: 94.2, decimals: 1, suffix: '%' },
               ].map((stat) => (
                 <div key={stat.label}>
                   <p className="text-3xl sm:text-4xl font-extrabold tabular-nums">
@@ -460,7 +439,7 @@ export const LandingPage: React.FC = () => {
               ))}
             </div>
             <p className="mt-8 text-center text-[11px] text-indigo-200">
-              *Illustrative demo dataset metrics only; not official government performance statistics.
+              {t('land.impactDisclaimer')}
             </p>
           </div>
         </div>
@@ -472,13 +451,13 @@ export const LandingPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <BrandLogo />
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              Smarter Cities. Faster Solutions. Better Communities.
+              {t('land.footerTagline')}
             </span>
           </div>
           <div className="flex items-center gap-5 text-xs text-slate-500 dark:text-slate-400">
-            <Link to="/login" className="hover:text-indigo-600">Sign in</Link>
-            <Link to="/register" className="hover:text-indigo-600">Register</Link>
-            <span>Hyderabad Demo Pilot</span>
+            <Link to="/login" className="hover:text-indigo-600">{t('common.signIn')}</Link>
+            <Link to="/register" className="hover:text-indigo-600">{t('common.createAccount')}</Link>
+            <span>{t('land.footerPilot')}</span>
           </div>
         </div>
       </footer>

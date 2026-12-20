@@ -2,18 +2,22 @@ import React from 'react';
 import { Globe, Moon, Sun, Info } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { isDemoModeActive } from '@/lib/supabase';
 import { LANGUAGE_LABELS } from '@/lib/constants';
 import type { SupportedLanguage } from '@/types/database';
 import { cn } from '@/lib/utils';
 
 export const ThemeToggle: React.FC<{ className?: string; light?: boolean }> = ({ className, light }) => {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
+  const label = theme === 'light' ? t('common.darkMode') : t('common.lightMode');
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-      title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+      aria-label={label}
+      title={label}
       className={cn(
         'inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer',
         light
@@ -28,7 +32,19 @@ export const ThemeToggle: React.FC<{ className?: string; light?: boolean }> = ({
 };
 
 export const LanguageSwitcher: React.FC<{ className?: string; light?: boolean }> = ({ className, light }) => {
-  const { language, setLanguage } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
+  const { user, updateProfile } = useAuth();
+
+  const handleChange = (next: SupportedLanguage) => {
+    setLanguage(next);
+    // Persist preference cleanly to authenticated user profile (demo or live Supabase)
+    if (user && user.preferred_language !== next) {
+      void updateProfile({ preferred_language: next }).catch(() => {
+        // Keep instant UI language active even if profile persistence fails offline
+      });
+    }
+  };
+
   return (
     <div className={cn('relative inline-flex items-center', className)}>
       <Globe
@@ -39,8 +55,8 @@ export const LanguageSwitcher: React.FC<{ className?: string; light?: boolean }>
       />
       <select
         value={language}
-        onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-        aria-label="Select interface language"
+        onChange={(e) => handleChange(e.target.value as SupportedLanguage)}
+        aria-label={t('common.selectLanguage')}
         className={cn(
           'h-9 rounded-lg border pl-8 pr-6 text-xs font-medium transition-colors cursor-pointer appearance-none',
           light
@@ -60,6 +76,8 @@ export const LanguageSwitcher: React.FC<{ className?: string; light?: boolean }>
 
 export const DemoBanner: React.FC<{ className?: string }> = ({ className }) => {
   const { t } = useLanguage();
+  // Never display misleading "Demo Data" banner in live Supabase mode
+  if (!isDemoModeActive) return null;
   return (
     <div
       className={cn(
@@ -69,7 +87,7 @@ export const DemoBanner: React.FC<{ className?: string }> = ({ className }) => {
     >
       <Info className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
       <span>
-        <strong className="font-semibold">Illustrative Demo Data:</strong> {t('demoNotice')}.
+        <strong className="font-semibold">{t('common.demoBadge')}:</strong> {t('common.demoNotice')}
       </span>
     </div>
   );

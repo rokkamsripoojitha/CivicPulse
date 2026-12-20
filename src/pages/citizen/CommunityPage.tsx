@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, Flame, ThumbsUp, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { toggleCommunityConfirmation } from '@/services/dataStore';
 import { AvatarFanOut, OdometerCounter } from '@/components/motion/MotionPrimitives';
 import { CategoryBadge, PriorityBadge, SeverityBadge, StatusBadge } from '@/components/common/Badges';
@@ -13,6 +14,7 @@ import type { Complaint } from '@/types/database';
 export const CommunityPage: React.FC = () => {
   const { user } = useAuth();
   const { complaints, confirmations, alerts } = useData();
+  const { t } = useLanguage();
   const [selected, setSelected] = useState<Complaint | null>(null);
 
   const trending = useMemo(
@@ -30,17 +32,17 @@ export const CommunityPage: React.FC = () => {
   const handleConfirm = async (c: Complaint) => {
     if (!user) return;
     const res = await toggleCommunityConfirmation(user, c.id);
-    toast.success(res.confirmed ? 'Added your confirmation!' : 'Confirmation removed.');
+    toast.success(res.confirmed ? t('community.addedToast') : t('nearby.removedToast'));
   };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Community Verification Hub
+          {t('community.title')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          When neighbors confirm the same civic issue, priority rises transparently without flooding authorities with duplicates.
+          {t('community.subtitle')}
         </p>
       </div>
 
@@ -51,7 +53,7 @@ export const CommunityPage: React.FC = () => {
             <Users className="w-6 h-6" />
           </span>
           <div>
-            <p className="text-xs font-medium text-slate-500">Total Confirmations</p>
+            <p className="text-xs font-medium text-slate-500">{t('community.totalConfirmations')}</p>
             <p className="text-2xl font-bold text-slate-900 dark:text-white">
               <OdometerCounter value={totalConfirmations} />
             </p>
@@ -62,7 +64,7 @@ export const CommunityPage: React.FC = () => {
             <CheckCircle2 className="w-6 h-6" />
           </span>
           <div>
-            <p className="text-xs font-medium text-slate-500">Verified Resolutions</p>
+            <p className="text-xs font-medium text-slate-500">{t('community.verifiedResolutions')}</p>
             <p className="text-2xl font-bold text-slate-900 dark:text-white">
               <OdometerCounter value={resolvedCount} />
             </p>
@@ -73,7 +75,7 @@ export const CommunityPage: React.FC = () => {
             <Flame className="w-6 h-6" />
           </span>
           <div>
-            <p className="text-xs font-medium text-slate-500">Active Neighborhood Alerts</p>
+            <p className="text-xs font-medium text-slate-500">{t('community.activeAlerts')}</p>
             <p className="text-2xl font-bold text-slate-900 dark:text-white">
               <OdometerCounter value={alerts.filter((a) => a.active).length} />
             </p>
@@ -84,7 +86,7 @@ export const CommunityPage: React.FC = () => {
       {/* Trending Confirmed Issues */}
       <div className="space-y-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Flame className="w-4 h-4 text-amber-500" /> Most-Confirmed Community Issues
+          <Flame className="w-4 h-4 text-amber-500" /> {t('community.mostConfirmed')}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {trending.map((c) => {
@@ -137,7 +139,7 @@ export const CommunityPage: React.FC = () => {
                         variant={confirmedByMe ? 'success' : 'outline'}
                         onClick={() => handleConfirm(c)}
                       >
-                        <ThumbsUp className="w-3 h-3" /> {confirmedByMe ? 'Confirmed' : 'Confirm'}
+                        <ThumbsUp className="w-3 h-3" /> {confirmedByMe ? t('community.confirmed') : t('community.confirm')}
                       </Button>
                     )}
                   </div>
@@ -151,7 +153,7 @@ export const CommunityPage: React.FC = () => {
       {/* Local Alerts */}
       <Card className="p-5 space-y-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-500" /> Active Local Advisories
+          <AlertTriangle className="w-4 h-4 text-amber-500" /> {t('community.activeAdvisories')}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {alerts.map((a) => (

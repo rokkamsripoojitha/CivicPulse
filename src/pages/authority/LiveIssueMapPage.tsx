@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Flame, Layers, MapPin, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { scopeComplaintsForAuthority } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES, SEVERITY_META } from '@/lib/constants';
 import { InteractiveMap } from '@/components/map/InteractiveMap';
@@ -13,6 +14,7 @@ import type { Complaint, IssueCategory, IssueSeverity } from '@/types/database';
 export const LiveIssueMapPage: React.FC = () => {
   const { user } = useAuth();
   const { complaints: allComplaints, departments: allDepartments } = useData();
+  const { t, categoryLabel, severityLabel } = useLanguage();
   const complaints = useMemo(
     () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
     [user, allComplaints]
@@ -68,10 +70,10 @@ export const LiveIssueMapPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Live Issue Map
+            {t('map.title')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Geospatial view of {filtered.length} civic complaints across Hyderabad.
+            {t('map.subtitle', { count: filtered.length })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -80,23 +82,23 @@ export const LiveIssueMapPage: React.FC = () => {
             variant={showClusters ? 'secondary' : 'outline'}
             onClick={() => setShowClusters((v) => !v)}
           >
-            <Layers className="w-3.5 h-3.5" /> Clusters
+            <Layers className="w-3.5 h-3.5" /> {t('map.clusters')}
           </Button>
           <Button
             size="sm"
             variant={showHeatmap ? 'danger' : 'outline'}
             onClick={() => setShowHeatmap((v) => !v)}
           >
-            <Flame className="w-3.5 h-3.5" /> Heatmap
+            <Flame className="w-3.5 h-3.5" /> {t('ov.heatmap')}
           </Button>
           <Select
             value={colorMode}
             onChange={(e) => setColorMode(e.target.value as 'category' | 'severity')}
             className="w-auto h-8 text-xs"
-            aria-label="Marker color mode"
+            aria-label={t('map.colorModeAria')}
           >
-            <option value="severity">Color by Severity</option>
-            <option value="category">Color by Category</option>
+            <option value="severity">{t('map.colorSeverity')}</option>
+            <option value="category">{t('map.colorCategory')}</option>
           </Select>
         </div>
       </div>
@@ -106,40 +108,40 @@ export const LiveIssueMapPage: React.FC = () => {
         <div className="relative col-span-2 md:col-span-1">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
-            placeholder="Search locality/ID..."
+            placeholder={t('map.searchPlaceholder')}
             className="h-9 pl-8 text-xs"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <Select className="h-9 text-xs" value={locality} onChange={(e) => setLocality(e.target.value)}>
-          <option value="all">All Localities</option>
+          <option value="all">{t('map.allLocalities')}</option>
           {HYDERABAD_LOCALITIES.map((l) => (
             <option key={l.name} value={l.name}>{l.name}</option>
           ))}
         </Select>
         <Select className="h-9 text-xs" value={category} onChange={(e) => setCategory(e.target.value as any)}>
-          <option value="all">All Categories</option>
+          <option value="all">{t('map.allCategories')}</option>
           {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>{c.shortLabel}</option>
+            <option key={c.id} value={c.id}>{categoryLabel(c.id, true)}</option>
           ))}
         </Select>
         <Select className="h-9 text-xs" value={severity} onChange={(e) => setSeverity(e.target.value as any)}>
-          <option value="all">All Severities</option>
+          <option value="all">{t('map.allSeverities')}</option>
           {(Object.keys(SEVERITY_META) as IssueSeverity[]).map((sv) => (
-            <option key={sv} value={sv}>{SEVERITY_META[sv].label}</option>
+            <option key={sv} value={sv}>{severityLabel(sv)}</option>
           ))}
         </Select>
         <Select className="h-9 text-xs" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-          <option value="all">All Departments</option>
+          <option value="all">{t('map.allDepartments')}</option>
           {departments.map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
           ))}
         </Select>
         <Select className="h-9 text-xs" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)}>
-          <option value="open">Unresolved only</option>
-          <option value="all">All statuses</option>
-          <option value="resolved">Resolved only</option>
+          <option value="open">{t('map.statusOpen')}</option>
+          <option value="all">{t('map.statusAll')}</option>
+          <option value="resolved">{t('map.statusResolved')}</option>
         </Select>
       </Card>
 
@@ -158,16 +160,16 @@ export const LiveIssueMapPage: React.FC = () => {
           />
           <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-slate-500 px-1">
             {colorMode === 'severity'
-              ? Object.entries(SEVERITY_META).map(([k, v]) => (
+              ? (Object.entries(SEVERITY_META) as [IssueSeverity, typeof SEVERITY_META[IssueSeverity]][]).map(([k, v]) => (
                   <span key={k} className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: v.color }} />
-                    {v.label}
+                    {severityLabel(k)}
                   </span>
                 ))
               : CATEGORIES.map((c) => (
                   <span key={c.id} className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
-                    {c.shortLabel}
+                    {categoryLabel(c.id, true)}
                   </span>
                 ))}
           </div>
@@ -176,7 +178,7 @@ export const LiveIssueMapPage: React.FC = () => {
         <Card className="xl:col-span-4 flex flex-col max-h-[590px]">
           <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Filtered Queue ({filtered.length})
+              {t('map.filteredQueue', { count: filtered.length })}
             </h2>
           </div>
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">

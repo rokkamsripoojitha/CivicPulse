@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Bell, CheckCheck, AlertTriangle, CheckCircle2, ClipboardCheck, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { markNotificationRead } from '@/services/dataStore';
 import { cn, timeAgo } from '@/lib/utils';
 
@@ -18,6 +19,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
 }) => {
   const { user } = useAuth();
   const { notifications } = useData();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -80,7 +82,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
           >
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
               <p className="text-xs font-bold text-slate-900 dark:text-white">
-                Notifications ({unread} unread)
+                {t('common.notifications')} ({unread})
               </p>
               {unread > 0 && user && (
                 <button
@@ -88,14 +90,14 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   onClick={() => markNotificationRead(user.id)}
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
                 >
-                  <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+                  <CheckCheck className="w-3.5 h-3.5" /> {t('common.markAllRead')}
                 </button>
               )}
             </div>
             <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
               {items.length === 0 ? (
                 <p className="p-6 text-center text-xs text-slate-500">
-                  You’re all caught up — no notifications yet.
+                  {t('common.noNotifications')}
                 </p>
               ) : (
                 items.slice(0, 15).map((n) => {

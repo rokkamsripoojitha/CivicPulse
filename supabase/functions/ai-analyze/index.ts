@@ -76,15 +76,18 @@ serve(async (req) => {
       );
     }
 
+    const langName =
+      language === 'hi' ? 'Hindi (हिन्दी)' : language === 'te' ? 'Telugu (తెలుగు)' : 'English';
     const prompt = `You are CivicPulse AI, a municipal civic issue analyzer for cities like Hyderabad, India.
-Analyze the citizen report (language: ${language}) and optional photo.
+Analyze the citizen report (language: ${langName}) and optional photo.
+Write detectedIssue, explanation, and recommendedAction in ${langName}. Keep aiSummary as a concise 1-sentence English summary for municipal officers.
 Return ONLY valid JSON with these keys:
-- detectedIssue (concise title)
+- detectedIssue (concise title in ${langName})
 - suggestedCategory (one of: garbage, pothole, streetlight, water_leakage, drainage, infrastructure, other)
 - estimatedSeverity (one of: low, medium, high, critical)
 - confidence (0.0 to 1.0 number)
-- explanation (1-2 sentences describing what is visible/reported without overstating certainty)
-- recommendedAction (1 clear municipal next step)
+- explanation (1-2 sentences in ${langName} describing what is visible/reported without overstating certainty)
+- recommendedAction (1 clear municipal next step in ${langName})
 - suggestedDepartmentCode (one of: SAN, RDI, WTR, DRN, ELC, GEN)
 - aiSummary (concise 1-sentence English summary for authorities)
 - translatedEnglish (English translation if description is Hindi or Telugu)

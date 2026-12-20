@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { submitResolutionEvidence, updateComplaintStatus } from '@/services/dataStore';
 import { formatDate, validateAndCompressImage } from '@/lib/utils';
 import { CategoryBadge, PriorityBadge, SeverityBadge, StatusBadge } from '@/components/common/Badges';
@@ -22,6 +23,7 @@ import type { Complaint } from '@/types/database';
 export const WorkerPortal: React.FC = () => {
   const { user } = useAuth();
   const { complaints, workers, resolutionEvidence, resolutionReviews } = useData();
+  const { t } = useLanguage();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [uploadTarget, setUploadTarget] = useState<Complaint | null>(null);
@@ -51,7 +53,7 @@ export const WorkerPortal: React.FC = () => {
     if (!user) return;
     try {
       await updateComplaintStatus(user, c.id, 'in_progress', `Field crew ${user.full_name} reached site and started repair.`);
-      toast.success(`${c.complaint_number} marked In Progress.`);
+      toast.success(t('wp.startedToast', { id: c.complaint_number }));
     } catch (err: any) {
       toast.error(err.message);
     }
@@ -72,14 +74,17 @@ export const WorkerPortal: React.FC = () => {
     e.preventDefault();
     if (!user || !uploadTarget) return;
     if (!afterImage) {
-      toast.error('Please upload an after-repair photograph.');
+      toast.error(t('wp.needPhotoToast'));
       return;
     }
     setSubmitting(true);
     try {
       const ev = await submitResolutionEvidence(user, uploadTarget.id, afterImage, workerNotes);
       toast.success(
-        `Proof submitted! AI pre-check: ${ev.ai_assessment_status.replace(/_/g, ' ')} (${Math.round(ev.ai_confidence * 100)}%).`
+        t('wp.submittedToast', {
+          status: ev.ai_assessment_status.replace(/_/g, ' '),
+          pct: Math.round(ev.ai_confidence * 100),
+        })
       );
       setUploadTarget(null);
       setAfterImage('');
@@ -95,12 +100,12 @@ export const WorkerPortal: React.FC = () => {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          My Assigned Field Tasks
+          {t('worker.title')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {myWorkerRecord
-            ? `${myWorkerRecord.designation} · ${myWorkerRecord.zone} · ${myWorkerRecord.completed_count} completed`
-            : 'Update on-site progress and upload before/after repair proof.'}
+            ? `${myWorkerRecord.designation} · ${myWorkerRecord.zone} · ${myWorkerRecord.completed_count}`
+            : t('worker.subtitle')}
         </p>
       </div>
 
@@ -109,8 +114,8 @@ export const WorkerPortal: React.FC = () => {
       {assigned.length === 0 ? (
         <EmptyState
           icon={<CheckCircle2 className="w-6 h-6" />}
-          title="All tasks completed"
-          description="No pending repairs are currently assigned to you."
+          title={t('worker.allCompleted')}
+          description={t('worker.allCompletedDesc')}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -144,7 +149,7 @@ export const WorkerPortal: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-slate-400">
                       <Clock className="w-3.5 h-3.5" />
-                      Reported {formatDate(c.created_at)}
+                      {t('wp.reportedAt', { date: formatDate(c.created_at) })}
                     </div>
                     <CategoryBadge category={c.category} compact />
                   </div>
@@ -152,11 +157,10 @@ export const WorkerPortal: React.FC = () => {
                   {latestEv && latestEv.review_status === 'rejected' && (
                     <div className="rounded-lg bg-red-50 border border-red-200 p-2.5 text-[11px] text-red-700 dark:bg-red-950/40 dark:border-red-900 dark:text-red-300 space-y-0.5">
                       <p className="font-semibold">
-                        Previous proof rejected{latestRejection ? ` by ${latestRejection.reviewer_name}` : ''}:
+                        {t('worker.prevRejected')} {latestRejection ? `(${latestRejection.reviewer_name})` : ''}
                       </p>
                       <p>
-                        {latestRejection?.comments ||
-                          'Please rework and upload a clearer post-repair photograph.'}
+                        {latestRejection?.comments || t('wp.defaultRework')}
                       </p>
                     </div>
                   )}
@@ -164,22 +168,22 @@ export const WorkerPortal: React.FC = () => {
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     {c.status === 'assigned' && (
                       <Button size="sm" variant="secondary" onClick={() => handleStartWork(c)}>
-                        <Wrench className="w-3.5 h-3.5" /> Start Work
+                        <Wrench className="w-3.5 h-3.5" /> {t('wp.startWork')}
                       </Button>
                     )}
                     {['assigned', 'in_progress'].includes(c.status) && (
                       <Button size="sm" onClick={() => setUploadTarget(c)}>
-                        <Camera className="w-3.5 h-3.5" /> Upload After-Repair Proof
+                        <Camera className="w-3.5 h-3.5" /> {t('wp.uploadProof')}
                       </Button>
                     )}
                     {c.status === 'resolution_submitted' && (
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-700 dark:text-cyan-300">
-                        <Sparkles className="w-3.5 h-3.5" /> Awaiting authority verification
+                        <Sparkles className="w-3.5 h-3.5" /> {t('wp.awaitingVerify')}
                       </span>
                     )}
                     {c.status === 'resolved' && (
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
-                        <CheckCircle2 className="w-4 h-4" /> Approved & Closed
+                        <CheckCircle2 className="w-4 h-4" /> {t('wp.approvedClosed')}
                       </span>
                     )}
                   </div>
@@ -198,7 +202,7 @@ export const WorkerPortal: React.FC = () => {
           setAfterImage('');
           setWorkerNotes('');
         }}
-        title={uploadTarget ? `Submit Repair Proof · ${uploadTarget.complaint_number}` : 'Submit Repair Proof'}
+        title={uploadTarget ? t('wp.modalTitle', { id: uploadTarget.complaint_number }) : t('wp.modalTitleFallback')}
         subtitle={uploadTarget?.title}
         maxWidthClass="max-w-lg"
       >
@@ -206,7 +210,7 @@ export const WorkerPortal: React.FC = () => {
           <form onSubmit={handleSubmitEvidence} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label>Original (Before)</Label>
+                <Label>{t('wp.beforeTitle')}</Label>
                 <img
                   src={uploadTarget.image_url}
                   alt="Before repair"
@@ -214,7 +218,7 @@ export const WorkerPortal: React.FC = () => {
                 />
               </div>
               <div>
-                <Label>Completed (After) *</Label>
+                <Label>{t('wp.afterTitle')}</Label>
                 <input
                   ref={fileRef}
                   type="file"
@@ -236,7 +240,7 @@ export const WorkerPortal: React.FC = () => {
                     className="flex h-32 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500 hover:border-indigo-400 cursor-pointer dark:border-slate-700 dark:bg-slate-800"
                   >
                     <Upload className="w-5 h-5 mb-1" />
-                    Upload photo
+                    {t('wp.uploadBox')}
                   </button>
                 )}
               </div>
@@ -253,16 +257,16 @@ export const WorkerPortal: React.FC = () => {
               }
               className="text-[11px] font-medium text-indigo-600 hover:underline cursor-pointer"
             >
-              Use matching sample repaired demo photo
+              {t('wp.useDemoSample')}
             </button>
 
             <div>
-              <Label htmlFor="worker-notes">Work Completed Notes *</Label>
+              <Label htmlFor="worker-notes">{t('wp.notesLabel')}</Label>
               <Textarea
                 id="worker-notes"
                 rows={3}
                 required
-                placeholder="Describe materials used, repair action, and safety checks..."
+                placeholder={t('wp.notesPlaceholder')}
                 value={workerNotes}
                 onChange={(e) => setWorkerNotes(e.target.value)}
               />
@@ -278,10 +282,10 @@ export const WorkerPortal: React.FC = () => {
                   setWorkerNotes('');
                 }}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" loading={submitting} variant="success">
-                Submit for AI & Authority Check
+                {t('wp.submitBtn')}
               </Button>
             </div>
           </form>

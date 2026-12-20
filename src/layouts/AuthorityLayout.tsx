@@ -18,8 +18,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { isDemoModeActive } from '@/lib/supabase';
-import { ROLE_LABEL } from '@/lib/constants';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageSwitcher, ThemeToggle } from '@/components/common/Controls';
 import { AssistantPanel } from '@/components/assistant/AssistantPanel';
@@ -30,6 +30,7 @@ import { cn, getInitials } from '@/lib/utils';
 export const AuthorityLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const { complaints, resolutionEvidence, realtimeConnected } = useData();
+  const { t, roleLabel } = useLanguage();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
@@ -45,17 +46,17 @@ export const AuthorityLayout: React.FC = () => {
   const dupFlagCount = scopedComplaints.filter((c) => c.is_duplicate_flagged).length;
 
   const navItems = [
-    { to: '/authority', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/authority/map', label: 'Live Issue Map', icon: Map, badge: openCount },
-    { to: '/authority/complaints', label: 'All Complaints', icon: ClipboardList, badge: scopedComplaints.length },
-    { to: '/authority/ai-insights', label: 'AI Insights', icon: Brain, badge: dupFlagCount || undefined, badgeColor: 'amber' as const },
-    { to: '/authority/departments', label: 'Departments', icon: Building2 },
-    { to: '/authority/workers', label: 'Worker Roster', icon: HardHat },
-    { to: '/authority/verification', label: 'Resolution Verify', icon: CheckSquare, badge: pendingVerifyCount || undefined, badgeColor: 'red' as const },
-    { to: '/authority/analytics', label: 'Analytics & Reports', icon: BarChart3 },
-    { to: '/authority/accountability', label: 'Public Accountability', icon: Scale },
+    { to: '/authority', label: t('nav.overview'), icon: LayoutDashboard, end: true },
+    { to: '/authority/map', label: t('nav.liveIssueMap'), icon: Map, badge: openCount },
+    { to: '/authority/complaints', label: t('nav.allComplaints'), icon: ClipboardList, badge: scopedComplaints.length },
+    { to: '/authority/ai-insights', label: t('nav.aiInsights'), icon: Brain, badge: dupFlagCount || undefined, badgeColor: 'amber' as const },
+    { to: '/authority/departments', label: t('nav.departments'), icon: Building2 },
+    { to: '/authority/workers', label: t('nav.workerRoster'), icon: HardHat },
+    { to: '/authority/verification', label: t('nav.resolutionVerify'), icon: CheckSquare, badge: pendingVerifyCount || undefined, badgeColor: 'red' as const },
+    { to: '/authority/analytics', label: t('nav.analyticsReports'), icon: BarChart3 },
+    { to: '/authority/accountability', label: t('nav.publicAccountability'), icon: Scale },
     ...(user?.role === 'admin'
-      ? [{ to: '/authority/settings', label: 'Settings & Audit', icon: Settings }]
+      ? [{ to: '/authority/settings', label: t('nav.settingsAudit'), icon: Settings }]
       : []),
   ];
 
@@ -71,7 +72,7 @@ export const AuthorityLayout: React.FC = () => {
           <div>
             <BrandLogo />
             <p className="mt-0.5 pl-[44px] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Operations Console
+              {t('nav.opsConsole')}
             </p>
           </div>
           <button
@@ -139,7 +140,7 @@ export const AuthorityLayout: React.FC = () => {
               {user?.full_name}
             </p>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-              {user ? ROLE_LABEL[user.role] : ''}
+              {user ? roleLabel(user.role) : ''}
             </p>
           </div>
         </div>
@@ -151,7 +152,7 @@ export const AuthorityLayout: React.FC = () => {
           }}
           className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors dark:text-slate-400 dark:hover:bg-red-950/40 cursor-pointer"
         >
-          <LogOut className="w-3.5 h-3.5" /> Sign out
+          <LogOut className="w-3.5 h-3.5" /> {t('common.signOut')}
         </button>
       </div>
     </div>
@@ -192,7 +193,7 @@ export const AuthorityLayout: React.FC = () => {
                 type="search"
                 value={globalQuery}
                 onChange={(e) => setGlobalQuery(e.target.value)}
-                placeholder="Search issue IDs, localities, departments..."
+                placeholder={t('authority.globalSearchPlaceholder')}
                 aria-label="Global authority search"
                 className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
@@ -218,10 +219,10 @@ export const AuthorityLayout: React.FC = () => {
                 )}
               />
               {isDemoModeActive
-                ? 'Demo · Hyderabad'
+                ? t('common.demoMode')
                 : realtimeConnected
-                  ? 'Live Supabase · Realtime'
-                  : 'Live Supabase'}
+                  ? t('common.liveRealtime')
+                  : t('common.liveSupabase')}
             </span>
             <LanguageSwitcher className="hidden md:inline-flex" />
             <NotificationsPopover

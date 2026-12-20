@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { scopeComplaintsForAuthority, scopeWorkersForAuthority } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES, SEVERITY_META } from '@/lib/constants';
@@ -43,6 +44,7 @@ import type { Complaint } from '@/types/database';
 export const AuthorityOverview: React.FC = () => {
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { t, categoryLabel, severityLabel } = useLanguage();
   const { complaints: allComplaints, departments, workers: allWorkers, refresh } = useData();
   const [selected, setSelected] = useState<Complaint | null>(null);
   const [showHeatmap, setShowHeatmap] = useState(false);
@@ -84,26 +86,26 @@ export const AuthorityOverview: React.FC = () => {
       : 0;
     const rate = valid.length ? (resolved.length / valid.length) * 100 : 0;
     return { total: valid.length, open: open.length, inProg: inProg.length, resolved: resolved.length, critical: critical.length, avgResHours, rate };
-  }, [complaints]);
+  }, [complaints, t]);
 
   const categoryChart = useMemo(
     () =>
       CATEGORIES.map((cat) => ({
-        name: cat.shortLabel,
+        name: categoryLabel(cat.id, true),
         count: complaints.filter((c) => c.category === cat.id && c.status !== 'withdrawn').length,
         color: cat.color,
       })).filter((d) => d.count > 0),
-    [complaints]
+    [complaints, categoryLabel]
   );
 
   const severityChart = useMemo(
     () =>
       (['critical', 'high', 'medium', 'low'] as const).map((sv) => ({
-        name: SEVERITY_META[sv].label,
+        name: severityLabel(sv),
         count: complaints.filter((c) => c.severity === sv && c.status !== 'withdrawn').length,
         color: SEVERITY_META[sv].color,
       })),
-    [complaints]
+    [complaints, severityLabel]
   );
 
   // Computed directly from actual complaint timestamps (zero hardcoded mock series!)
@@ -111,10 +113,10 @@ export const AuthorityOverview: React.FC = () => {
     const now = Date.now();
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const buckets = [
-      { label: '3w ago', start: now - 4 * weekMs, end: now - 3 * weekMs },
-      { label: '2w ago', start: now - 3 * weekMs, end: now - 2 * weekMs },
-      { label: 'Last wk', start: now - 2 * weekMs, end: now - weekMs },
-      { label: 'This wk', start: now - weekMs, end: now + 86400000 },
+      { label: t('ov.week3'), start: now - 4 * weekMs, end: now - 3 * weekMs },
+      { label: t('ov.week2'), start: now - 3 * weekMs, end: now - 2 * weekMs },
+      { label: t('ov.lastWk'), start: now - 2 * weekMs, end: now - weekMs },
+      { label: t('ov.thisWk'), start: now - weekMs, end: now + 86400000 },
     ];
     return buckets.map((b) => ({
       day: b.label,
@@ -129,7 +131,7 @@ export const AuthorityOverview: React.FC = () => {
         return t >= b.start && t < b.end;
       }).length,
     }));
-  }, [complaints]);
+  }, [complaints, t]);
 
   const criticalQueue = useMemo(
     () =>
@@ -161,18 +163,18 @@ export const AuthorityOverview: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Dashboard Overview
+            {t('authority.overviewTitle')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Manage civic issues, monitor SLA resolution velocity, and prioritize critical zones.
+            {t('authority.overviewSubtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => refresh()}>
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            <RefreshCw className="w-3.5 h-3.5" /> {t('ov.refresh')}
           </Button>
           <Link to="/authority/verification">
-            <Button size="sm">Verify Resolutions</Button>
+            <Button size="sm">{t('ov.verifyResolutions')}</Button>
           </Link>
         </div>
       </div>
@@ -183,36 +185,36 @@ export const AuthorityOverview: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
-            label: 'Open Issues',
+            label: t('ov.openIssues'),
             value: stats.open,
-            sub: `${stats.critical} critical`,
+            sub: t('ov.criticalSub', { count: stats.critical }),
             icon: AlertTriangle,
             cardClass: 'bg-rose-50/75 border-rose-200/80 dark:bg-rose-950/25 dark:border-rose-900/50',
             iconClass: 'text-rose-500',
             pillClass: 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300',
           },
           {
-            label: 'In Progress',
+            label: t('ov.inProgress'),
             value: stats.inProg,
-            sub: `${workers.filter((w) => w.status === 'busy').length} active crews`,
+            sub: t('ov.activeCrewsSub', { count: workers.filter((w) => w.status === 'busy').length }),
             icon: Clock,
             cardClass: 'bg-amber-50/75 border-amber-200/80 dark:bg-amber-950/25 dark:border-amber-900/50',
             iconClass: 'text-amber-500',
             pillClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
           },
           {
-            label: 'Resolved Issues',
+            label: t('ov.resolvedIssues'),
             value: stats.resolved,
-            sub: `${stats.rate.toFixed(0)}% rate`,
+            sub: t('ov.rateSub', { pct: stats.rate.toFixed(0) }),
             icon: CheckCircle2,
             cardClass: 'bg-emerald-50/75 border-emerald-200/80 dark:bg-emerald-950/25 dark:border-emerald-900/50',
             iconClass: 'text-emerald-600',
             pillClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
           },
           {
-            label: 'Avg Resolution',
+            label: t('ov.avgResolution'),
             valueText: formatHoursToReadable(stats.avgResHours),
-            sub: `Target SLA 48 hrs`,
+            sub: t('ov.slaSub'),
             icon: TrendingUp,
             cardClass: 'bg-indigo-50/75 border-indigo-200/80 dark:bg-indigo-950/25 dark:border-indigo-900/50',
             iconClass: 'text-indigo-600',
@@ -242,7 +244,7 @@ export const AuthorityOverview: React.FC = () => {
         <Card className="xl:col-span-8 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-indigo-600" /> Issues Map
+              <MapPin className="w-4 h-4 text-indigo-600" /> {t('ov.issuesMap')}
             </h2>
             <div className="flex items-center gap-2">
               <Button
@@ -250,11 +252,11 @@ export const AuthorityOverview: React.FC = () => {
                 variant={showHeatmap ? 'danger' : 'outline'}
                 onClick={() => setShowHeatmap((v) => !v)}
               >
-                <Flame className="w-3.5 h-3.5" /> {showHeatmap ? 'Heatmap On' : 'Heatmap'}
+                <Flame className="w-3.5 h-3.5" /> {showHeatmap ? t('ov.heatmapOn') : t('ov.heatmap')}
               </Button>
               <Link to="/authority/map">
                 <Button size="sm" variant="ghost">
-                  Full map <ArrowRight className="w-3.5 h-3.5" />
+                  {t('ov.fullMap')} <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </Link>
             </div>
@@ -274,7 +276,7 @@ export const AuthorityOverview: React.FC = () => {
           <Card className="p-5 flex-1 flex flex-col justify-between">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-medium text-slate-500">Active Field Officers</p>
+                <p className="text-xs font-medium text-slate-500">{t('ov.activeOfficers')}</p>
                 <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
                   <OdometerCounter value={workers.length} />
                 </p>
@@ -284,18 +286,20 @@ export const AuthorityOverview: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-2">
-              {workers.filter((w) => w.status === 'available').length} available ·{' '}
-              {workers.filter((w) => w.status === 'busy').length} dispatched on-site
+              {t('ov.officersSub', {
+                avail: workers.filter((w) => w.status === 'available').length,
+                busy: workers.filter((w) => w.status === 'busy').length,
+              })}
             </p>
             <Link to="/authority/workers" className="mt-3 text-xs font-semibold text-indigo-600 hover:underline">
-              Manage roster →
+              {t('ov.manageRoster')}
             </Link>
           </Card>
 
           <Card className="p-5 flex-1 flex flex-col justify-between">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-medium text-slate-500">Coverage Areas</p>
+                <p className="text-xs font-medium text-slate-500">{t('ov.coverageAreas')}</p>
                 <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
                   <OdometerCounter value={HYDERABAD_LOCALITIES.length} />
                 </p>
@@ -305,26 +309,26 @@ export const AuthorityOverview: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-2">
-              Hyderabad demo localities monitored across {scopedDepartments.length} department{scopedDepartments.length === 1 ? '' : 's'}
+              {t('ov.coverageSub', { count: scopedDepartments.length })}
             </p>
           </Card>
 
           <Card className="p-5 flex-1 flex flex-col justify-between">
             <p className="text-xs font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-500" /> Top Recurring Hotspots
+              <Flame className="w-3.5 h-3.5 text-amber-500" /> {t('ov.topHotspots')}
             </p>
             <div className="space-y-1.5">
               {hotspots.map((h) => (
                 <div key={h.id} className="flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
-                    {h.locality} ({h.category.replace('_', ' ')})
+                    {h.locality} ({categoryLabel(h.category, true)})
                   </span>
                   <span className="font-bold text-amber-600 tabular-nums">{h.complaintCount}</span>
                 </div>
               ))}
             </div>
             <Link to="/authority/ai-insights" className="mt-3 text-xs font-semibold text-indigo-600 hover:underline">
-              Open AI Insights →
+              {t('ov.openInsights')}
             </Link>
           </Card>
         </div>
@@ -334,7 +338,7 @@ export const AuthorityOverview: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-5 p-5">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-4">
-            Complaint Trend (Live Record Timestamps)
+            {t('ov.trendTitle')}
           </h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
@@ -343,8 +347,8 @@ export const AuthorityOverview: React.FC = () => {
                 <XAxis dataKey="day" tick={{ fontSize: 11, fill: tickColor }} />
                 <YAxis tick={{ fontSize: 11, fill: tickColor }} allowDecimals={false} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area type="monotone" dataKey="received" stroke="#4F46E5" fill="#4F46E5" fillOpacity={0.14} strokeWidth={2} name="Received" />
-                <Area type="monotone" dataKey="resolved" stroke="#10B981" fill="#10B981" fillOpacity={0.14} strokeWidth={2} name="Resolved" />
+                <Area type="monotone" dataKey="received" stroke="#4F46E5" fill="#4F46E5" fillOpacity={0.14} strokeWidth={2} name={t('ov.receivedSeries')} />
+                <Area type="monotone" dataKey="resolved" stroke="#10B981" fill="#10B981" fillOpacity={0.14} strokeWidth={2} name={t('ov.resolvedSeries')} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -352,7 +356,7 @@ export const AuthorityOverview: React.FC = () => {
 
         <Card className="lg:col-span-4 p-5">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-4">
-            Department Workload
+            {t('ov.deptWorkload')}
           </h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
@@ -361,8 +365,8 @@ export const AuthorityOverview: React.FC = () => {
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: tickColor }} />
                 <YAxis tick={{ fontSize: 11, fill: tickColor }} allowDecimals={false} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="open" fill="#4F46E5" radius={[6, 6, 0, 0]} name="Open" />
-                <Bar dataKey="resolved" fill="#10B981" radius={[6, 6, 0, 0]} name="Resolved" />
+                <Bar dataKey="open" fill="#4F46E5" radius={[6, 6, 0, 0]} name={t('ov.openSeries')} />
+                <Bar dataKey="resolved" fill="#10B981" radius={[6, 6, 0, 0]} name={t('ov.resolvedSeries')} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -370,7 +374,7 @@ export const AuthorityOverview: React.FC = () => {
 
         <Card className="lg:col-span-3 p-5">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-2">
-            By Category
+            {t('ov.byCategory')}
           </h2>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
@@ -399,10 +403,10 @@ export const AuthorityOverview: React.FC = () => {
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-            Highest-Priority Open Complaints
+            {t('ov.priorityQueue')}
           </h2>
           <Link to="/authority/complaints" className="text-xs font-semibold text-indigo-600 hover:underline">
-            View all complaints →
+            {t('ov.viewAllComplaints')}
           </Link>
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">

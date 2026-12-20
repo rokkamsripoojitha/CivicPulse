@@ -33,13 +33,13 @@ export const CitizenLayout: React.FC = () => {
   const unreadCount = notifications.filter((n) => n.user_id === user?.id && !n.read).length;
 
   const navItems = [
-    { to: '/citizen', label: t('dashboard'), icon: LayoutDashboard, end: true },
-    { to: '/citizen/report', label: t('reportIssue'), icon: PlusCircle },
-    { to: '/citizen/complaints', label: t('myComplaints'), icon: FileText },
-    { to: '/citizen/nearby', label: t('nearbyIssues'), icon: Compass },
-    { to: '/citizen/community', label: t('community'), icon: Users },
-    { to: '/citizen/notifications', label: t('notifications'), icon: Bell, badge: unreadCount },
-    { to: '/citizen/profile', label: t('profile'), icon: Settings },
+    { to: '/citizen', label: t('nav.dashboard'), icon: LayoutDashboard, end: true },
+    { to: '/citizen/report', label: t('nav.reportIssue'), icon: PlusCircle },
+    { to: '/citizen/complaints', label: t('nav.myComplaints'), icon: FileText },
+    { to: '/citizen/nearby', label: t('nav.nearbyIssues'), icon: Compass },
+    { to: '/citizen/community', label: t('nav.community'), icon: Users },
+    { to: '/citizen/notifications', label: t('nav.notifications'), icon: Bell, badge: unreadCount },
+    { to: '/citizen/profile', label: t('nav.profileSettings'), icon: Settings },
   ];
 
   const handleSearch = (e: React.FormEvent) => {
@@ -65,7 +65,7 @@ export const CitizenLayout: React.FC = () => {
               <BrandLogo variant="light" />
             </NavLink>
             <span className="hidden sm:inline-flex rounded-full bg-indigo-500/30 border border-indigo-300/25 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-indigo-100">
-              Citizen Portal
+              {t('nav.citizenPortal')}
             </span>
           </div>
 
@@ -124,7 +124,7 @@ export const CitizenLayout: React.FC = () => {
               className="mb-3 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/25 hover:bg-indigo-700 transition-colors"
             >
               <PlusCircle className="w-4 h-4" />
-              {t('reportIssue')}
+              {t('nav.reportIssue')}
             </NavLink>
             {navItems
               .filter((i) => i.to !== '/citizen/report')
@@ -161,7 +161,7 @@ export const CitizenLayout: React.FC = () => {
                 {user?.full_name}
               </p>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                {user?.locality || 'Hyderabad'} · Citizen
+                {user?.locality || 'Hyderabad'} · {t('role.citizen')}
               </p>
             </div>
             <button
@@ -173,7 +173,7 @@ export const CitizenLayout: React.FC = () => {
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              {t('signOut')}
+              {t('common.signOut')}
             </button>
           </div>
         </aside>
@@ -235,7 +235,7 @@ export const CitizenLayout: React.FC = () => {
                   }}
                   className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
                 >
-                  <LogOut className="w-4 h-4" /> {t('signOut')}
+                  <LogOut className="w-4 h-4" /> {t('common.signOut')}
                 </button>
               </div>
             </nav>
@@ -256,11 +256,11 @@ export const CitizenLayout: React.FC = () => {
         className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 backdrop-blur py-1.5 px-2 lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
       >
         {[
-          { to: '/citizen', label: 'Home', icon: LayoutDashboard, end: true },
-          { to: '/citizen/complaints', label: 'Reports', icon: FileText },
-          { to: '/citizen/report', label: 'Report', icon: PlusCircle, primary: true },
-          { to: '/citizen/nearby', label: 'Nearby', icon: Compass },
-          { to: '/citizen/community', label: 'Community', icon: Users },
+          { to: '/citizen', label: t('nav.dashboard'), icon: LayoutDashboard, end: true },
+          { to: '/citizen/complaints', label: t('nav.complaints'), icon: FileText },
+          { to: '/citizen/report', label: t('nav.report'), icon: PlusCircle, primary: true },
+          { to: '/citizen/nearby', label: t('nav.nearby'), icon: Compass },
+          { to: '/citizen/community', label: t('nav.community'), icon: Users },
         ].map((item) =>
           item.primary ? (
             <NavLink

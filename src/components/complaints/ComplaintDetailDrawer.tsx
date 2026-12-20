@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   addComplaintComment,
   assignComplaint,
@@ -46,6 +47,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
   const { user } = useAuth();
   const { complaints, departments, workers, statusHistory, confirmations, comments, resolutionEvidence } =
     useData();
+  const { t, statusLabel, roleLabel } = useLanguage();
 
   const [commentText, setCommentText] = useState('');
   const [isInternal, setIsInternal] = useState(false);
@@ -124,7 +126,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
     if (!user || !complaint) return;
     try {
       const res = await toggleCommunityConfirmation(user, complaint.id);
-      toast.success(res.confirmed ? 'Thank you! Community confirmation recorded.' : 'Confirmation removed.');
+      toast.success(res.confirmed ? t('drw.confirmAddedToast') : t('drw.confirmRemovedToast'));
     } catch (err: any) {
       toast.error(err.message);
     }
@@ -135,7 +137,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
     if (!user || !complaint || !commentText.trim()) return;
     await addComplaintComment(user, complaint.id, commentText, isInternal);
     setCommentText('');
-    toast.success('Update posted.');
+    toast.success(t('drw.commentPostedToast'));
   };
 
   const handleAssign = async () => {
@@ -150,7 +152,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
         notes: assignNote,
       });
       setAssignNote('');
-      toast.success('Complaint assigned successfully.');
+      toast.success(t('drw.assignedToast'));
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -165,7 +167,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
       await updateComplaintStatus(user, complaint.id, nextStatus, statusNote || `Moved to ${STATUS_META[nextStatus].label}`);
       setStatusNote('');
       setNextStatus('');
-      toast.success('Complaint status updated.');
+      toast.success(t('drw.statusUpdatedToast'));
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -180,7 +182,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
       await overridePriority(user, complaint.id, Number(overrideScore), overrideReason);
       setOverrideScore('');
       setOverrideReason('');
-      toast.success('Priority score overridden & recorded in audit log.');
+      toast.success(t('drw.overrideToast'));
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -204,7 +206,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={`Details for ${complaint.complaint_number}`}
+            aria-label={t('drw.detailsAria', { id: complaint.complaint_number })}
             variants={drawerSlide}
             initial="hidden"
             animate="visible"
@@ -223,7 +225,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   <PriorityBadge score={complaint.priority_score} level={complaint.priority_level} />
                   {complaint.is_demo && (
                     <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                      Demo
+                      {t('drw.demoTag')}
                     </span>
                   )}
                 </div>
@@ -234,7 +236,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close complaint details"
+                aria-label={t('drw.closeAria')}
                 className="rounded-xl p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -256,7 +258,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   <div className="flex items-center gap-2">
                     <CategoryBadge category={complaint.category} />
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {complaint.ai_provider === 'gemini_edge' ? 'Gemini Edge AI' : 'Local AI Fallback'}
+                      {complaint.ai_provider === 'gemini_edge' ? t('drw.geminiEdge') : t('drw.localFallback')}
                     </span>
                   </div>
                   <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
@@ -264,7 +266,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   </p>
                   {complaint.translated_description_en && (
                     <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-2 text-[11px] text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
-                      <strong className="font-semibold">English Translation ({complaint.original_language.toUpperCase()}):</strong>{' '}
+                      <strong className="font-semibold">{t('drw.translationTitle', { lang: complaint.original_language.toUpperCase() })}</strong>{' '}
                       {complaint.translated_description_en}
                     </div>
                   )}
@@ -283,11 +285,11 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      {dept?.name || 'Pending assignment'}
+                      {dept?.name || t('drw.pendingAssign')}
                     </span>
                     <span className="flex items-center gap-1.5">
                       <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      {assignedWorker?.full_name || 'Unassigned'}
+                      {assignedWorker?.full_name || t('drw.unassigned')}
                     </span>
                   </div>
                 </div>
@@ -299,11 +301,11 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                   <span>
                     <strong className="tabular-nums font-bold">{complaint.confirmation_count}</strong>{' '}
-                    citizen confirmation{complaint.confirmation_count === 1 ? '' : 's'}
+                    {complaint.confirmation_count === 1 ? t('drw.confirmSingle') : t('drw.confirmPlural')}
                   </span>
                   {complaint.is_duplicate_flagged && (
                     <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                      Possible duplicate flagged
+                      {t('drw.dupFlagged')}
                     </span>
                   )}
                 </div>
@@ -314,7 +316,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                     onClick={handleConfirm}
                   >
                     <ThumbsUp className="w-3.5 h-3.5" />
-                    {myConfirmed ? 'Confirmed' : 'I also see this issue'}
+                    {myConfirmed ? t('drw.confirmed') : t('drw.iAlsoSee')}
                   </Button>
                 )}
               </div>
@@ -325,7 +327,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                     <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
-                      Explainable Priority Breakdown
+                      {t('drw.priorityBreakdown')}
                     </h3>
                   </div>
                   <PriorityBadge score={complaint.priority_score} level={complaint.priority_level} />
@@ -337,7 +339,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200">
                     <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Authority Override ({complaint.priority_overridden_by}):</strong>{' '}
+                      <strong>{t('drw.overrideBy', { by: complaint.priority_overridden_by || '' })}</strong>{' '}
                       {complaint.priority_override_reason}
                     </span>
                   </div>
@@ -366,7 +368,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
               {/* 8-Step Tracking Timeline */}
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" /> Resolution Progress Timeline
+                  <Clock className="w-3.5 h-3.5" /> {t('drw.timelineTitle')}
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-4">
                   {TIMELINE_STEPS.map((st, idx) => {
@@ -384,7 +386,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                           {completed ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
                         </div>
                         <span className="text-[11px] sm:text-[10px] leading-tight text-slate-600 dark:text-slate-300">
-                          {STATUS_META[st].label}
+                          {statusLabel(st)}
                         </span>
                       </div>
                     );
@@ -401,12 +403,12 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                       />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold text-slate-900 dark:text-white">
-                          {STATUS_META[h.status]?.label || h.status}
+                          {statusLabel(h.status)}
                         </span>
                         <span className="text-[10px] text-slate-400">{formatDateTime(h.created_at)}</span>
                       </div>
                       <p className="text-slate-600 dark:text-slate-400 mt-0.5">{h.note}</p>
-                      <span className="text-[10px] text-slate-400">by {h.changed_by_name}</span>
+                      <span className="text-[10px] text-slate-400">{t('drw.byAuthor', { name: h.changed_by_name })}</span>
                     </div>
                   ))}
                 </div>
@@ -416,13 +418,13 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
               {evidenceList.length > 0 && (
                 <div className="space-y-2.5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Before / After Repair Evidence
+                    {t('drw.evidenceTitle')}
                   </h3>
                   {evidenceList.map((ev) => (
                     <div key={ev.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 space-y-2">
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <span className="text-[10px] font-semibold text-slate-500 uppercase">Before</span>
+                          <span className="text-[10px] font-semibold text-slate-500 uppercase">{t('drw.before')}</span>
                           <img
                             src={ev.before_image_url}
                             alt="Before repair"
@@ -430,7 +432,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] font-semibold text-emerald-600 uppercase">After ({ev.review_status})</span>
+                          <span className="text-[10px] font-semibold text-emerald-600 uppercase">{t('drw.afterStatus', { status: ev.review_status })}</span>
                           <img
                             src={ev.after_image_url}
                             alt="After repair"
@@ -439,9 +441,9 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                         </div>
                       </div>
                       <p className="text-xs text-slate-600 dark:text-slate-300">
-                        <strong>AI Assessment:</strong> {ev.ai_summary}
+                        <strong>{t('drw.aiAssessment')}</strong> {ev.ai_summary}
                       </p>
-                      <p className="text-[11px] text-slate-500">Worker notes: {ev.worker_notes}</p>
+                      <p className="text-[11px] text-slate-500">{t('drw.workerNotes', { notes: ev.worker_notes })}</p>
                     </div>
                   ))}
                 </div>
@@ -452,7 +454,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900 space-y-4">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-600" />
-                    Authority Operations
+                    {t('drw.authorityOps')}
                   </h3>
 
                   {/* Assign department & worker (workers filtered by selected department!) */}
@@ -469,9 +471,9 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                           setAssignWorker('');
                         }
                       }}
-                      aria-label="Assign department"
+                      aria-label={t('drw.assignDeptAria')}
                     >
-                      <option value="">Select department</option>
+                      <option value="">{t('drw.selectDept')}</option>
                       {departments.map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.name} ({d.code})
@@ -483,9 +485,9 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                         deptWorkers.some((w) => w.id === assignWorker) ? assignWorker : ''
                       }
                       onChange={(e) => setAssignWorker(e.target.value)}
-                      aria-label="Assign worker"
+                      aria-label={t('drw.assignWorkerAria')}
                     >
-                      <option value="">Unassigned worker</option>
+                      <option value="">{t('drw.unassignedWorker')}</option>
                       {deptWorkers.map((w) => (
                         <option key={w.id} value={w.id}>
                           {w.full_name} ({w.status})
@@ -495,17 +497,17 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   </div>
                   {targetDeptId && deptWorkers.length === 0 && (
                     <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                      No workers currently registered in this department.
+                      {t('drw.noWorkersDept')}
                     </p>
                   )}
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Assignment note (optional)"
+                      placeholder={t('drw.assignNotePlaceholder')}
                       value={assignNote}
                       onChange={(e) => setAssignNote(e.target.value)}
                     />
                     <Button size="md" loading={busy} onClick={handleAssign}>
-                      Assign
+                      {t('drw.assignBtn')}
                     </Button>
                   </div>
 
@@ -515,22 +517,22 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                       <Select
                         value={nextStatus}
                         onChange={(e) => setNextStatus(e.target.value as ComplaintStatus)}
-                        aria-label="Change complaint status"
+                        aria-label={t('drw.changeStatusAria')}
                       >
-                        <option value="">Update status…</option>
+                        <option value="">{t('drw.updateStatusPlaceholder')}</option>
                         {['under_review', 'assigned', 'in_progress', 'resolved', 'rejected'].map((st) => (
                           <option key={st} value={st}>
-                            {STATUS_META[st as ComplaintStatus].label}
+                            {statusLabel(st as ComplaintStatus)}
                           </option>
                         ))}
                       </Select>
                       <Input
-                        placeholder="Status note / rejection reason"
+                        placeholder={t('drw.statusNotePlaceholder')}
                         value={statusNote}
                         onChange={(e) => setStatusNote(e.target.value)}
                       />
                       <Button variant="secondary" disabled={!nextStatus} loading={busy} onClick={handleStatusChange}>
-                        Update
+                        {t('drw.updateBtn')}
                       </Button>
                     </div>
                   </div>
@@ -538,20 +540,20 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                   {/* Priority Override */}
                   <div className="border-t border-slate-200 pt-3 dark:border-slate-800 space-y-2">
                     <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                      Override AI Priority Score (audited)
+                      {t('drw.overrideTitle')}
                     </p>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <Input
                         type="number"
                         min={1}
                         max={100}
-                        placeholder="1–100"
+                        placeholder={t('drw.overrideScorePlaceholder')}
                         className="sm:w-28"
                         value={overrideScore}
                         onChange={(e) => setOverrideScore(e.target.value)}
                       />
                       <Input
-                        placeholder="Required reason for override"
+                        placeholder={t('drw.overrideReasonPlaceholder')}
                         value={overrideReason}
                         onChange={(e) => setOverrideReason(e.target.value)}
                       />
@@ -561,7 +563,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                         loading={busy}
                         onClick={handleOverride}
                       >
-                        Override
+                        {t('drw.overrideBtn')}
                       </Button>
                     </div>
                   </div>
@@ -571,11 +573,11 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
               {/* Comments & Updates */}
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5 flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5" /> Comments & Updates ({visibleComments.length})
+                  <MessageSquare className="w-3.5 h-3.5" /> {t('drw.commentsTitle', { count: visibleComments.length })}
                 </h3>
                 <div className="space-y-2 mb-3">
                   {visibleComments.length === 0 && (
-                    <p className="text-xs text-slate-400 italic">No comments yet.</p>
+                    <p className="text-xs text-slate-400 italic">{t('drw.noComments')}</p>
                   )}
                   {visibleComments.map((cm) => (
                     <div
@@ -590,12 +592,12 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {cm.user_name}{' '}
-                          <span className="text-[10px] font-normal text-slate-400 capitalize">
-                            ({cm.user_role.replace('_', ' ')})
+                          <span className="text-[10px] font-normal text-slate-400">
+                            ({roleLabel(cm.user_role)})
                           </span>
                           {cm.is_internal && (
                             <span className="ml-1.5 rounded bg-amber-200/80 px-1.5 py-0.2 text-[9px] font-bold uppercase text-amber-900">
-                              Internal
+                              {t('drw.internalBadge')}
                             </span>
                           )}
                         </span>
@@ -608,7 +610,7 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                 <form onSubmit={handleAddComment} className="space-y-2">
                   <Textarea
                     rows={2}
-                    placeholder="Add a comment or field update..."
+                    placeholder={t('drw.commentPlaceholder')}
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                   />
@@ -621,13 +623,13 @@ export const ComplaintDetailDrawer: React.FC<ComplaintDetailDrawerProps> = ({
                           onChange={(e) => setIsInternal(e.target.checked)}
                           className="rounded border-slate-300 text-indigo-600"
                         />
-                        Internal authority note (hidden from citizens)
+                        {t('drw.internalToggle')}
                       </label>
                     ) : (
                       <span />
                     )}
                     <Button type="submit" size="sm" disabled={!commentText.trim()}>
-                      <Send className="w-3.5 h-3.5" /> Post
+                      <Send className="w-3.5 h-3.5" /> {t('drw.postBtn')}
                     </Button>
                   </div>
                 </form>

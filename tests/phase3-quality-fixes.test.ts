@@ -346,7 +346,9 @@ describe('Phase 3 Quality Fixes — AI Fallback Visibility & Sanitized Diagnosti
 
   it('ReportIssuePage renders clear amber UI indication when local fallback is active', () => {
     const ui = fs.readFileSync(path.resolve('src/pages/citizen/ReportIssuePage.tsx'), 'utf-8');
-    expect(ui).toContain('Local Fallback Used:');
+    const i18nSrc = fs.readFileSync(path.resolve('src/i18n/translations.ts'), 'utf-8');
+    expect(ui).toContain("t('report.fallbackUsed')");
+    expect(i18nSrc).toContain("'report.fallbackUsed': 'Local Fallback Used:'");
     expect(ui).toContain('aiResult.fallbackSummary');
     expect(ui).toContain('bg-amber-50');
   });

@@ -4,18 +4,21 @@ import { toast } from 'sonner';
 import { MapPin, Search, ThumbsUp, Users, Eye } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { toggleCommunityConfirmation } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES, SEVERITY_META } from '@/lib/constants';
 import { formatDistance, haversineDistanceMeters, maskAddressForPublic } from '@/lib/utils';
 import { InteractiveMap } from '@/components/map/InteractiveMap';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
 import { CategoryBadge, SeverityBadge, StatusBadge } from '@/components/common/Badges';
+import { EmptyState } from '@/components/common/Controls';
 import { Button, Card, Input, Select } from '@/components/ui/primitives';
 import type { Complaint, IssueCategory, IssueSeverity } from '@/types/database';
 
 export const NearbyIssuesPage: React.FC = () => {
   const { user } = useAuth();
   const { complaints, confirmations } = useData();
+  const { t, categoryLabel, severityLabel } = useLanguage();
   const [params] = useSearchParams();
 
   const [query, setQuery] = useState(params.get('q') || '');
@@ -55,8 +58,8 @@ export const NearbyIssuesPage: React.FC = () => {
       const res = await toggleCommunityConfirmation(user, c.id);
       toast.success(
         res.confirmed
-          ? `Confirmed ${c.complaint_number}! Count is now ${res.count}.`
-          : 'Confirmation removed.'
+          ? t('nearby.confirmedToast', { id: c.complaint_number, count: res.count })
+          : t('nearby.removedToast')
       );
     } catch (err: any) {
       toast.error(err.message);
@@ -67,10 +70,10 @@ export const NearbyIssuesPage: React.FC = () => {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Nearby Civic Issues
+          {t('nearby.title')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Explore public issues near you and confirm ones that still exist instead of creating duplicates.
+          {t('nearby.subtitle')}
         </p>
       </div>
 
@@ -79,40 +82,40 @@ export const NearbyIssuesPage: React.FC = () => {
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
-            placeholder="Search locality or issue..."
+            placeholder={t('nearby.searchPlaceholder')}
             className="pl-9"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <Select value={centerName} onChange={(e) => setCenterName(e.target.value)} aria-label="Center locality">
+        <Select value={centerName} onChange={(e) => setCenterName(e.target.value)} aria-label={t('nearby.centerAria')}>
           {HYDERABAD_LOCALITIES.map((l) => (
             <option key={l.name} value={l.name}>
-              Near {l.name}
+              {t('nearby.nearPrefix', { name: l.name })}
             </option>
           ))}
         </Select>
         <Select
           value={category}
           onChange={(e) => setCategory(e.target.value as 'all' | IssueCategory)}
-          aria-label="Filter by category"
+          aria-label={t('nearby.filterCategoryAria')}
         >
-          <option value="all">All categories</option>
+          <option value="all">{t('nearby.allCategories')}</option>
           {CATEGORIES.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.label}
+              {categoryLabel(c.id)}
             </option>
           ))}
         </Select>
         <Select
           value={severity}
           onChange={(e) => setSeverity(e.target.value as 'all' | IssueSeverity)}
-          aria-label="Filter by severity"
+          aria-label={t('nearby.filterSeverityAria')}
         >
-          <option value="all">All severities</option>
+          <option value="all">{t('nearby.allSeverities')}</option>
           {(Object.keys(SEVERITY_META) as IssueSeverity[]).map((sv) => (
             <option key={sv} value={sv}>
-              {SEVERITY_META[sv].label}
+              {severityLabel(sv)}
             </option>
           ))}
         </Select>
@@ -127,6 +130,13 @@ export const NearbyIssuesPage: React.FC = () => {
         onSelectComplaint={(c) => setSelected(c)}
       />
 
+      {items.length === 0 ? (
+        <EmptyState
+          icon={<MapPin className="w-6 h-6" />}
+          title={t('nearby.emptyTitle')}
+          description={t('nearby.emptyDesc')}
+        />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {items.map((c) => {
           const confirmedByMe = confirmations.some(
@@ -143,7 +153,7 @@ export const NearbyIssuesPage: React.FC = () => {
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                      <MapPin className="w-3 h-3" /> {formatDistance(c.distance)} away
+                      <MapPin className="w-3 h-3" /> {t('nearby.away', { distance: formatDistance(c.distance) })}
                     </span>
                     <SeverityBadge severity={c.severity} />
                   </div>
@@ -186,6 +196,7 @@ export const NearbyIssuesPage: React.FC = () => {
           );
         })}
       </div>
+      )}
 
       <ComplaintDetailDrawer complaint={selected} onClose={() => setSelected(null)} />
     </div>

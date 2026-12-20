@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Bell, CheckCheck, AlertTriangle, CheckCircle2, Users, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { markNotificationRead } from '@/services/dataStore';
 import { EmptyState } from '@/components/common/Controls';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
@@ -12,6 +13,7 @@ import type { Complaint } from '@/types/database';
 export const CitizenNotifications: React.FC = () => {
   const { user } = useAuth();
   const { notifications, complaints } = useData();
+  const { t } = useLanguage();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [selected, setSelected] = useState<Complaint | null>(null);
 
@@ -40,10 +42,12 @@ export const CitizenNotifications: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Notifications
+            {t('notif.title')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {unreadCount} unread update{unreadCount === 1 ? '' : 's'}
+            {unreadCount === 1
+              ? t('notif.unreadSingle', { count: unreadCount })
+              : t('notif.unreadPlural', { count: unreadCount })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -52,18 +56,18 @@ export const CitizenNotifications: React.FC = () => {
             variant={filter === 'all' ? 'secondary' : 'outline'}
             onClick={() => setFilter('all')}
           >
-            All
+            {t('common.all')}
           </Button>
           <Button
             size="sm"
             variant={filter === 'unread' ? 'secondary' : 'outline'}
             onClick={() => setFilter('unread')}
           >
-            Unread ({unreadCount})
+            {t('notif.unreadTab', { count: unreadCount })}
           </Button>
           {unreadCount > 0 && user && (
             <Button size="sm" variant="ghost" onClick={() => markNotificationRead(user.id)}>
-              <CheckCheck className="w-4 h-4" /> Mark all read
+              <CheckCheck className="w-4 h-4" /> {t('common.markAllRead')}
             </Button>
           )}
         </div>
@@ -72,8 +76,8 @@ export const CitizenNotifications: React.FC = () => {
       {items.length === 0 ? (
         <EmptyState
           icon={<Bell className="w-6 h-6" />}
-          title="You're all caught up"
-          description="Status updates, verification outcomes, and nearby alerts will appear here."
+          title={t('notif.emptyTitle')}
+          description={t('notif.emptyDesc')}
         />
       ) : (
         <Card className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">

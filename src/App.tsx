@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { Toaster } from 'sonner';
@@ -11,39 +11,94 @@ import { supabaseConfigError } from '@/lib/supabase';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import type { UserRole } from '@/types/database';
 
-// Layouts
-import { CitizenLayout } from '@/layouts/CitizenLayout';
-import { AuthorityLayout } from '@/layouts/AuthorityLayout';
-import { WorkerLayout } from '@/layouts/WorkerLayout';
-
-// Public & Auth
+// Keep landing, auth & role layouts eager or lightweight so first paint stays snappy
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 
+// Route-level code-split layouts & portal pages (keeps initial JS bundle lean)
+const CitizenLayout = lazy(() =>
+  import('@/layouts/CitizenLayout').then((m) => ({ default: m.CitizenLayout }))
+);
+const AuthorityLayout = lazy(() =>
+  import('@/layouts/AuthorityLayout').then((m) => ({ default: m.AuthorityLayout }))
+);
+const WorkerLayout = lazy(() =>
+  import('@/layouts/WorkerLayout').then((m) => ({ default: m.WorkerLayout }))
+);
+
 // Citizen Portal
-import { CitizenDashboard } from '@/pages/citizen/CitizenDashboard';
-import { ReportIssuePage } from '@/pages/citizen/ReportIssuePage';
-import { MyComplaintsPage } from '@/pages/citizen/MyComplaintsPage';
-import { NearbyIssuesPage } from '@/pages/citizen/NearbyIssuesPage';
-import { CommunityPage } from '@/pages/citizen/CommunityPage';
-import { CitizenNotifications } from '@/pages/citizen/CitizenNotifications';
-import { ProfileSettingsPage } from '@/pages/citizen/ProfileSettingsPage';
+const CitizenDashboard = lazy(() =>
+  import('@/pages/citizen/CitizenDashboard').then((m) => ({ default: m.CitizenDashboard }))
+);
+const ReportIssuePage = lazy(() =>
+  import('@/pages/citizen/ReportIssuePage').then((m) => ({ default: m.ReportIssuePage }))
+);
+const MyComplaintsPage = lazy(() =>
+  import('@/pages/citizen/MyComplaintsPage').then((m) => ({ default: m.MyComplaintsPage }))
+);
+const NearbyIssuesPage = lazy(() =>
+  import('@/pages/citizen/NearbyIssuesPage').then((m) => ({ default: m.NearbyIssuesPage }))
+);
+const CommunityPage = lazy(() =>
+  import('@/pages/citizen/CommunityPage').then((m) => ({ default: m.CommunityPage }))
+);
+const CitizenNotifications = lazy(() =>
+  import('@/pages/citizen/CitizenNotifications').then((m) => ({ default: m.CitizenNotifications }))
+);
+const ProfileSettingsPage = lazy(() =>
+  import('@/pages/citizen/ProfileSettingsPage').then((m) => ({ default: m.ProfileSettingsPage }))
+);
 
 // Authority Portal
-import { AuthorityOverview } from '@/pages/authority/AuthorityOverview';
-import { LiveIssueMapPage } from '@/pages/authority/LiveIssueMapPage';
-import { AllComplaintsPage } from '@/pages/authority/AllComplaintsPage';
-import { AIInsightsPage } from '@/pages/authority/AIInsightsPage';
-import { DepartmentManagement } from '@/pages/authority/DepartmentManagement';
-import { WorkerManagement } from '@/pages/authority/WorkerManagement';
-import { ResolutionVerification } from '@/pages/authority/ResolutionVerification';
-import { AnalyticsReportsPage } from '@/pages/authority/AnalyticsReportsPage';
-import { PublicAccountability } from '@/pages/authority/PublicAccountability';
-import { AuthoritySettings } from '@/pages/authority/AuthoritySettings';
+const AuthorityOverview = lazy(() =>
+  import('@/pages/authority/AuthorityOverview').then((m) => ({ default: m.AuthorityOverview }))
+);
+const LiveIssueMapPage = lazy(() =>
+  import('@/pages/authority/LiveIssueMapPage').then((m) => ({ default: m.LiveIssueMapPage }))
+);
+const AllComplaintsPage = lazy(() =>
+  import('@/pages/authority/AllComplaintsPage').then((m) => ({ default: m.AllComplaintsPage }))
+);
+const AIInsightsPage = lazy(() =>
+  import('@/pages/authority/AIInsightsPage').then((m) => ({ default: m.AIInsightsPage }))
+);
+const DepartmentManagement = lazy(() =>
+  import('@/pages/authority/DepartmentManagement').then((m) => ({ default: m.DepartmentManagement }))
+);
+const WorkerManagement = lazy(() =>
+  import('@/pages/authority/WorkerManagement').then((m) => ({ default: m.WorkerManagement }))
+);
+const ResolutionVerification = lazy(() =>
+  import('@/pages/authority/ResolutionVerification').then((m) => ({ default: m.ResolutionVerification }))
+);
+const AnalyticsReportsPage = lazy(() =>
+  import('@/pages/authority/AnalyticsReportsPage').then((m) => ({ default: m.AnalyticsReportsPage }))
+);
+const PublicAccountability = lazy(() =>
+  import('@/pages/authority/PublicAccountability').then((m) => ({ default: m.PublicAccountability }))
+);
+const AuthoritySettings = lazy(() =>
+  import('@/pages/authority/AuthoritySettings').then((m) => ({ default: m.AuthoritySettings }))
+);
 
 // Worker Portal
-import { WorkerPortal } from '@/pages/worker/WorkerPortal';
+const WorkerPortal = lazy(() =>
+  import('@/pages/worker/WorkerPortal').then((m) => ({ default: m.WorkerPortal }))
+);
+
+const RouteLoadingFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="min-h-[60vh] flex items-center justify-center bg-[#F8FAFC] dark:bg-slate-950"
+  >
+    <div className="flex flex-col items-center gap-3">
+      <div className="h-9 w-9 animate-spin rounded-full border-3 border-indigo-600 border-t-transparent" />
+      <p className="text-xs font-medium text-slate-500">Loading CivicPulse...</p>
+    </div>
+  </div>
+);
 
 /** Strict Role-Based Route Guard */
 const RequireRole: React.FC<{ allow: UserRole[]; children: React.ReactNode }> = ({
@@ -53,7 +108,11 @@ const RequireRole: React.FC<{ allow: UserRole[]; children: React.ReactNode }> = 
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-slate-950">
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-slate-950"
+      >
         <div className="flex flex-col items-center gap-3">
           <div className="h-9 w-9 animate-spin rounded-full border-3 border-indigo-600 border-t-transparent" />
           <p className="text-xs font-medium text-slate-500">Loading CivicPulse...</p>
@@ -93,85 +152,87 @@ export function App() {
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
-      <ThemeProvider>
-        <LanguageProvider>
-          <AuthProvider>
-            <DataProvider>
-              <BrowserRouter>
-                <Routes>
-                  {/* Public */}
-                  <Route path="/" element={<LandingPage />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage />} />
+        <ThemeProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <DataProvider>
+                <BrowserRouter>
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <Routes>
+                      {/* Public */}
+                      <Route path="/" element={<LandingPage />} />
+                      <Route path="/login" element={<LoginPage />} />
+                      <Route path="/register" element={<RegisterPage />} />
 
-                  {/* Citizen Portal (strictly citizens) */}
-                  <Route
-                    path="/citizen"
-                    element={
-                      <RequireRole allow={['citizen']}>
-                        <CitizenLayout />
-                      </RequireRole>
-                    }
-                  >
-                    <Route index element={<CitizenDashboard />} />
-                    <Route path="report" element={<ReportIssuePage />} />
-                    <Route path="complaints" element={<MyComplaintsPage />} />
-                    <Route path="nearby" element={<NearbyIssuesPage />} />
-                    <Route path="community" element={<CommunityPage />} />
-                    <Route path="notifications" element={<CitizenNotifications />} />
-                    <Route path="profile" element={<ProfileSettingsPage />} />
-                  </Route>
+                      {/* Citizen Portal (strictly citizens) */}
+                      <Route
+                        path="/citizen"
+                        element={
+                          <RequireRole allow={['citizen']}>
+                            <CitizenLayout />
+                          </RequireRole>
+                        }
+                      >
+                        <Route index element={<CitizenDashboard />} />
+                        <Route path="report" element={<ReportIssuePage />} />
+                        <Route path="complaints" element={<MyComplaintsPage />} />
+                        <Route path="nearby" element={<NearbyIssuesPage />} />
+                        <Route path="community" element={<CommunityPage />} />
+                        <Route path="notifications" element={<CitizenNotifications />} />
+                        <Route path="profile" element={<ProfileSettingsPage />} />
+                      </Route>
 
-                  {/* Municipal Authority Portal (strictly admin / dept manager) */}
-                  <Route
-                    path="/authority"
-                    element={
-                      <RequireRole allow={['admin', 'department_manager']}>
-                        <AuthorityLayout />
-                      </RequireRole>
-                    }
-                  >
-                    <Route index element={<AuthorityOverview />} />
-                    <Route path="map" element={<LiveIssueMapPage />} />
-                    <Route path="complaints" element={<AllComplaintsPage />} />
-                    <Route path="ai-insights" element={<AIInsightsPage />} />
-                    <Route path="departments" element={<DepartmentManagement />} />
-                    <Route path="workers" element={<WorkerManagement />} />
-                    <Route path="verification" element={<ResolutionVerification />} />
-                    <Route path="analytics" element={<AnalyticsReportsPage />} />
-                    <Route path="accountability" element={<PublicAccountability />} />
-                    <Route
-                      path="settings"
-                      element={
-                        <RequireRole allow={['admin']}>
-                          <AuthoritySettings />
-                        </RequireRole>
-                      }
-                    />
-                  </Route>
+                      {/* Municipal Authority Portal (strictly admin / dept manager) */}
+                      <Route
+                        path="/authority"
+                        element={
+                          <RequireRole allow={['admin', 'department_manager']}>
+                            <AuthorityLayout />
+                          </RequireRole>
+                        }
+                      >
+                        <Route index element={<AuthorityOverview />} />
+                        <Route path="map" element={<LiveIssueMapPage />} />
+                        <Route path="complaints" element={<AllComplaintsPage />} />
+                        <Route path="ai-insights" element={<AIInsightsPage />} />
+                        <Route path="departments" element={<DepartmentManagement />} />
+                        <Route path="workers" element={<WorkerManagement />} />
+                        <Route path="verification" element={<ResolutionVerification />} />
+                        <Route path="analytics" element={<AnalyticsReportsPage />} />
+                        <Route path="accountability" element={<PublicAccountability />} />
+                        <Route
+                          path="settings"
+                          element={
+                            <RequireRole allow={['admin']}>
+                              <AuthoritySettings />
+                            </RequireRole>
+                          }
+                        />
+                      </Route>
 
-                  {/* Field Worker Portal */}
-                  <Route
-                    path="/worker"
-                    element={
-                      <RequireRole allow={['worker']}>
-                        <WorkerLayout />
-                      </RequireRole>
-                    }
-                  >
-                    <Route index element={<WorkerPortal />} />
-                  </Route>
+                      {/* Field Worker Portal */}
+                      <Route
+                        path="/worker"
+                        element={
+                          <RequireRole allow={['worker']}>
+                            <WorkerLayout />
+                          </RequireRole>
+                        }
+                      >
+                        <Route index element={<WorkerPortal />} />
+                      </Route>
 
-                  {/* Fallback */}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </BrowserRouter>
-              <Toaster position="bottom-left" richColors closeButton />
-            </DataProvider>
-          </AuthProvider>
-        </LanguageProvider>
-      </ThemeProvider>
-    </MotionConfig>
+                      {/* Fallback */}
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Suspense>
+                </BrowserRouter>
+                <Toaster position="bottom-left" richColors closeButton />
+              </DataProvider>
+            </AuthProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

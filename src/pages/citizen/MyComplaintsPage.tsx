@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   restoreWithdrawnComplaint,
   submitCitizenFeedback,
@@ -33,6 +34,7 @@ import type { Complaint } from '@/types/database';
 export const MyComplaintsPage: React.FC = () => {
   const { user } = useAuth();
   const { complaints, departments, feedback } = useData();
+  const { t, statusLabel } = useLanguage();
   const [tab, setTab] = useState('all');
   const [selected, setSelected] = useState<Complaint | null>(null);
   const [editing, setEditing] = useState<Complaint | null>(null);
@@ -77,12 +79,12 @@ export const MyComplaintsPage: React.FC = () => {
     if (!user) return;
     try {
       await withdrawComplaint(user, c.id);
-      toast(`${c.complaint_number} withdrawn.`, {
+      toast(t('mc.withdrawnToast', { id: c.complaint_number }), {
         action: {
-          label: 'Undo',
+          label: t('complaints.undoWithdraw'),
           onClick: async () => {
             await restoreWithdrawnComplaint(user, c.id);
-            toast.success(`${c.complaint_number} restored.`);
+            toast.success(t('mc.restoredToast', { id: c.complaint_number }));
           },
         },
         duration: 6000,
@@ -100,7 +102,7 @@ export const MyComplaintsPage: React.FC = () => {
         title: editTitle,
         description: editDesc,
       });
-      toast.success('Complaint updated.');
+      toast.success(t('mc.updatedToast'));
       setEditing(null);
     } catch (err: any) {
       toast.error(err.message);
@@ -130,8 +132,8 @@ export const MyComplaintsPage: React.FC = () => {
       });
       toast.success(
         issuePersists
-          ? 'Issue reopened for authority & field crew review with your feedback.'
-          : 'Thank you for rating the resolution!'
+          ? t('mc.reopenedToast')
+          : t('mc.ratedToast')
       );
       setRateTarget(null);
       setRateComment('');
@@ -147,15 +149,15 @@ export const MyComplaintsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            My Complaints
+            {t('complaints.heading')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Track status timelines, edit early reports, withdraw with Undo, or rate resolved repairs.
+            {t('complaints.subtitle')}
           </p>
         </div>
         <Link to="/citizen/report">
           <Button>
-            <Plus className="w-4 h-4" /> New Report
+            <Plus className="w-4 h-4" /> {t('nav.reportIssue')}
           </Button>
         </Link>
       </div>
@@ -165,22 +167,22 @@ export const MyComplaintsPage: React.FC = () => {
         activeId={tab}
         onChange={setTab}
         tabs={[
-          { id: 'all', label: 'All', count: counts.all },
-          { id: 'pending', label: 'Pending / Review', count: counts.pending },
-          { id: 'progress', label: 'In Progress', count: counts.progress },
-          { id: 'resolved', label: 'Resolved', count: counts.resolved },
-          { id: 'rejected', label: 'Rejected', count: counts.rejected },
+          { id: 'all', label: t('common.all'), count: counts.all },
+          { id: 'pending', label: t('complaints.tabPending'), count: counts.pending },
+          { id: 'progress', label: statusLabel('in_progress'), count: counts.progress },
+          { id: 'resolved', label: statusLabel('resolved'), count: counts.resolved },
+          { id: 'rejected', label: statusLabel('rejected'), count: counts.rejected },
         ]}
       />
 
       {filtered.length === 0 ? (
         <EmptyState
           icon={<FileText className="w-6 h-6" />}
-          title="No complaints in this view"
-          description="Try switching status tabs or submit a new civic issue report."
+          title={t('mc.emptyTitle')}
+          description={t('mc.emptyDesc')}
           action={
             <Link to="/citizen/report">
-              <Button size="sm">Report an Issue</Button>
+              <Button size="sm">{t('nav.reportIssue')}</Button>
             </Link>
           }
         />
@@ -233,17 +235,17 @@ export const MyComplaintsPage: React.FC = () => {
                   {c.status === 'rejected' && c.rejection_reason && (
                     <div className="mx-4 mb-3 flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:border-red-900 dark:text-red-300">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span><strong>Reason:</strong> {c.rejection_reason}</span>
+                      <span><strong>{t('mc.reasonLabel')}</strong> {c.rejection_reason}</span>
                     </div>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Dept: <strong className="text-slate-700 dark:text-slate-300">{dept?.name || 'Pending'}</strong>
+                      {t('mc.deptLabel')} <strong className="text-slate-700 dark:text-slate-300">{dept?.name || t('mc.pending')}</strong>
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Button size="sm" variant="ghost" onClick={() => setSelected(c)}>
-                        <Eye className="w-3.5 h-3.5" /> Timeline
+                        <Eye className="w-3.5 h-3.5" /> {t('mc.timelineBtn')}
                       </Button>
                       {editable && (
                         <>
@@ -256,7 +258,7 @@ export const MyComplaintsPage: React.FC = () => {
                               setEditDesc(c.description);
                             }}
                           >
-                            <Edit3 className="w-3.5 h-3.5" /> Edit
+                            <Edit3 className="w-3.5 h-3.5" /> {t('common.edit')}
                           </Button>
                           <Button
                             size="sm"
@@ -264,7 +266,7 @@ export const MyComplaintsPage: React.FC = () => {
                             className="text-red-600 hover:bg-red-50"
                             onClick={() => handleWithdraw(c)}
                           >
-                            <Trash2 className="w-3.5 h-3.5" /> Withdraw
+                            <Trash2 className="w-3.5 h-3.5" /> {t('complaints.withdraw')}
                           </Button>
                         </>
                       )}
@@ -274,7 +276,7 @@ export const MyComplaintsPage: React.FC = () => {
                           variant="success"
                           onClick={() => setRateTarget(c)}
                         >
-                          <Star className="w-3.5 h-3.5" /> Rate Repair
+                          <Star className="w-3.5 h-3.5" /> {t('complaints.rateRepair')}
                         </Button>
                       )}
                     </div>
@@ -290,21 +292,21 @@ export const MyComplaintsPage: React.FC = () => {
       <AccessibleModal
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
-        title={editing ? `Edit ${editing.complaint_number}` : 'Edit Complaint'}
-        subtitle="Edits update the audit timeline and recalculate priority automatically."
+        title={editing ? t('mc.editTitle', { id: editing.complaint_number }) : t('mc.editTitleFallback')}
+        subtitle={t('mc.editSubtitle')}
       >
         <form onSubmit={handleSaveEdit} className="space-y-4">
           <div>
-            <Label htmlFor="edit-title">Title</Label>
+            <Label htmlFor="edit-title">{t('common.title')}</Label>
             <Input id="edit-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required />
           </div>
           <div>
-            <Label htmlFor="edit-desc">Description</Label>
+            <Label htmlFor="edit-desc">{t('common.description')}</Label>
             <Textarea id="edit-desc" rows={3} value={editDesc} onChange={(e) => setEditDesc(e.target.value)} required />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
+            <Button type="submit">{t('mc.saveChanges')}</Button>
           </div>
         </form>
       </AccessibleModal>
@@ -316,11 +318,11 @@ export const MyComplaintsPage: React.FC = () => {
           setRateTarget(null);
           setReopenImage('');
         }}
-        title={rateTarget ? `Rate Resolution · ${rateTarget.complaint_number}` : 'Rate Resolution'}
+        title={rateTarget ? t('mc.rateTitle', { id: rateTarget.complaint_number }) : t('mc.rateTitleFallback')}
         subtitle={rateTarget?.title}
       >
         <form onSubmit={handleFeedbackSubmit} className="space-y-4">
-          <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Resolution rating">
+          <div className="flex items-center gap-1.5" role="radiogroup" aria-label={t('mc.ratingAria')}>
             {[1, 2, 3, 4, 5].map((star) => (
               <button
                 key={star}
@@ -328,7 +330,7 @@ export const MyComplaintsPage: React.FC = () => {
                 role="radio"
                 aria-checked={rating === star}
                 onClick={() => setRating(star)}
-                aria-label={`Rate ${star} star${star === 1 ? '' : 's'}`}
+                aria-label={star === 1 ? t('mc.rateStarAria', { star }) : t('mc.rateStarsAria', { star })}
                 className="p-1 cursor-pointer"
               >
                 <Star
@@ -342,12 +344,12 @@ export const MyComplaintsPage: React.FC = () => {
             ))}
           </div>
           <div>
-            <Label htmlFor="rate-comment">Feedback comment *</Label>
+            <Label htmlFor="rate-comment">{t('mc.feedbackLabel')}</Label>
             <Textarea
               id="rate-comment"
               rows={3}
               required
-              placeholder="How satisfied are you with the repair quality?"
+              placeholder={t('mc.feedbackPlaceholder')}
               value={rateComment}
               onChange={(e) => setRateComment(e.target.value)}
             />
@@ -358,11 +360,11 @@ export const MyComplaintsPage: React.FC = () => {
               checked={issuePersists}
               onChange={(e) => setIssuePersists(e.target.checked)}
             />
-            <span>The repair is incomplete or issue persists (reopen complaint)</span>
+            <span>{t('mc.incompleteCheck')}</span>
           </label>
           {issuePersists && (
             <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/50">
-              <Label className="mb-0">Supporting Photo Evidence (optional)</Label>
+              <Label className="mb-0">{t('mc.evidenceLabel')}</Label>
               <input
                 ref={reopenFileRef}
                 type="file"
@@ -384,7 +386,7 @@ export const MyComplaintsPage: React.FC = () => {
                     className="absolute top-2 right-2"
                     onClick={() => setReopenImage('')}
                   >
-                    Remove
+                    {t('mc.removeBtn')}
                   </Button>
                 </div>
               ) : (
@@ -394,7 +396,7 @@ export const MyComplaintsPage: React.FC = () => {
                   variant="outline"
                   onClick={() => reopenFileRef.current?.click()}
                 >
-                  <Upload className="w-3.5 h-3.5" /> Attach Photo Proof
+                  <Upload className="w-3.5 h-3.5" /> {t('mc.attachProof')}
                 </Button>
               )}
             </div>
@@ -408,10 +410,10 @@ export const MyComplaintsPage: React.FC = () => {
                 setReopenImage('');
               }}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" variant={issuePersists ? 'danger' : 'success'}>
-              {issuePersists ? 'Reopen Issue' : 'Submit Feedback'}
+              {issuePersists ? t('mc.reopenBtn') : t('mc.submitFeedback')}
             </Button>
           </div>
         </form>

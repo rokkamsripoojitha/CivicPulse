@@ -15,6 +15,7 @@ import {
   updateUserProfile,
 } from '@/services/dataStore';
 import { getLiveAuthRepository } from '@/services/repositories';
+import { useLanguage } from '@/contexts/LanguageContext';
 import type { Profile, SupportedLanguage } from '@/types/database';
 
 interface AuthContextValue {
@@ -53,6 +54,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useLanguage();
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -112,9 +114,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ? await liveAuth.signIn(email, password)
       : await authenticateUser(email, password);
     setUser(profile);
-    toast.success(`Welcome back, ${profile.full_name.split(' ')[0]}!`);
+    toast.success(t('toast.welcomeBack', { name: profile.full_name.split(' ')[0] }));
     return profile;
-  }, []);
+  }, [t]);
 
   const register = useCallback(
     async (input: {
@@ -130,10 +132,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? await liveAuth.registerCitizen(input)
         : await registerCitizen(input);
       setUser(profile);
-      toast.success('Account created! Welcome to CivicPulse.');
+      toast.success(t('toast.accountCreated'));
       return profile;
     },
-    []
+    [t]
   );
 
   const logout = useCallback(async () => {
@@ -144,20 +146,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setStoredSessionUserId(null);
     }
     setUser(null);
-    toast.info('Signed out safely.');
-  }, []);
+    toast.info(t('toast.signedOut'));
+  }, [t]);
 
   const requestPasswordReset = useCallback(async (email: string) => {
     const liveAuth = getLiveAuthRepository();
     if (liveAuth) {
       await liveAuth.requestPasswordReset(email);
-      toast.success(`Password recovery link sent to ${email}.`);
+      toast.success(t('toast.resetSent', { email }));
     } else {
-      toast.info(
-        'Demo Mode: no email is sent. Demo account password is Demo@1234. Set VITE_DATA_MODE=supabase for real recovery emails.'
-      );
+      toast.info(t('toast.resetDemoInfo'));
     }
-  }, []);
+  }, [t]);
 
   const updateProfile = useCallback(
     async (
@@ -179,10 +179,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? await liveAuth.updateProfile(user, patch)
         : await updateUserProfile(user, patch);
       setUser(updated);
-      toast.success('Profile preferences saved.');
+      toast.success(t('toast.profileSaved'));
       return updated;
     },
-    [user]
+    [user, t]
   );
 
   return (

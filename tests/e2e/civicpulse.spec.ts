@@ -206,7 +206,7 @@ test.describe('CivicPulse Phase 2 Browser E2E Suite', () => {
 
     // 7. Find new complaint in All Complaints & assign to RDI + Vikram Naik
     await page.getByRole('link', { name: /All Complaints/i }).first().click();
-    await page.getByPlaceholder(/Search ID, title, locality/i).fill(submittedId);
+    await page.getByPlaceholder(/Search by ID, title, or locality/i).fill(submittedId);
     await expect(page.getByRole('table').getByText(uniqueTitle)).toBeVisible();
     await page.getByRole('button', { name: /Inspect/i }).first().click();
 
@@ -405,5 +405,69 @@ test.describe('CivicPulse Phase 2 Browser E2E Suite', () => {
 
     expect(errors).toEqual([]);
     await context.close();
+  });
+
+  test('T7: Real multilingual switching (EN -> HI -> TE), refresh persistence, role parity & mobile overflow', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+
+    // 1. Citizen logs in on English
+    await loginAs(page, 'citizen@civicpulse.demo');
+    await expect(page).toHaveURL(/\/citizen$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    // Switch to Hindi WITHOUT refresh
+    const langSelect = page.locator('select[aria-label]').first();
+    await langSelect.selectOption('hi');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(page.getByRole('link', { name: 'मेरी शिकायतें' }).first()).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Citizen Dashboard Hindi 1280px');
+    await shot(page, '17_citizen_hindi_desktop');
+
+    // Refresh page — Hindi persists
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(page.getByRole('link', { name: 'मेरी शिकायतें' }).first()).toBeVisible();
+
+    // Switch to Telugu and test mobile 375x812 zero overflow
+    await page.locator('select[aria-label]').first().selectOption('te');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'te');
+    await expect(page.getByRole('link', { name: 'నా ఫిర్యాదులు' }).first()).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await assertNoHorizontalOverflow(page, 'Citizen Dashboard Telugu 375px');
+    await shot(page, '18_citizen_telugu_mobile_375');
+
+    // Sign out via mobile menu and verify Admin & Worker honor Telugu on login
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole('button', { name: /సైన్ అవుట్|Sign out/i }).first().click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'te');
+    await page.locator('#login-email').fill('admin@civicpulse.demo');
+    await page.locator('#login-password').fill('Demo@1234');
+    await page.getByRole('button', { name: /సైన్ ఇన్|Sign in/i }).click();
+    await expect(page).toHaveURL(/\/authority$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'te');
+    await expect(page.getByRole('link', { name: 'అన్ని ఫిర్యాదులు' }).first()).toBeVisible();
+    await shot(page, '19_authority_telugu_desktop');
+
+    // Sign out and check Worker portal in Hindi
+    await page.locator('select[aria-label]').first().selectOption('hi');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await page.getByRole('button', { name: /साइन आउट|Sign out/i }).first().click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.locator('#login-email').fill('worker@civicpulse.demo');
+    await page.locator('#login-password').fill('Demo@1234');
+    await page.getByRole('button', { name: /साइन इन|Sign in/i }).click();
+    await expect(page).toHaveURL(/\/worker$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+    await expect(page.getByRole('heading', { name: /मेरे सौंपे गए फ़ील्ड कार्य/i })).toBeVisible();
+    await shot(page, '20_worker_hindi_desktop');
+
+    // Switch back to English cleanly
+    await page.locator('select[aria-label]').first().selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    expect(errors).toEqual([]);
   });
 });

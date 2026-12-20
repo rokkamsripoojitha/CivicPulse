@@ -48,7 +48,7 @@ const SAMPLE_PHOTOS = [
 export const ReportIssuePage: React.FC = () => {
   const { user } = useAuth();
   const { complaints } = useData();
-  const { language: uiLang } = useLanguage();
+  const { language: uiLang, t, severityLabel } = useLanguage();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -270,11 +270,10 @@ export const ReportIssuePage: React.FC = () => {
     <div className="mx-auto max-w-5xl space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Report a Civic Issue
+          {t('report.heading')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Upload a clear photo and description — CivicPulse AI will suggest category, severity, and
-          check nearby duplicates before submission.
+          {t('report.subtitle')}
         </p>
       </div>
 
@@ -283,7 +282,7 @@ export const ReportIssuePage: React.FC = () => {
         <div className="lg:col-span-7 space-y-5">
           <Card className="p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <Label className="mb-0 text-sm">1. Upload or Capture Photo *</Label>
+              <Label className="mb-0 text-sm">{t('report.stepPhoto')} *</Label>
               <span className="text-[11px] text-slate-400">JPG, PNG, WebP · max 5 MB</span>
             </div>
 
@@ -382,7 +381,7 @@ export const ReportIssuePage: React.FC = () => {
                 className="rounded-2xl border border-indigo-200 bg-white p-5 space-y-3 dark:border-indigo-900 dark:bg-slate-900"
               >
                 <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600">
-                  <Sparkles className="w-4 h-4 animate-spin" /> Running CivicPulse AI Analysis...
+                  <Sparkles className="w-4 h-4 animate-spin" /> {t('report.analyzing')}
                 </div>
                 <SkeletonBox className="h-4 w-2/3" />
                 <SkeletonBox className="h-3 w-full" />
@@ -402,7 +401,7 @@ export const ReportIssuePage: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-800 dark:text-indigo-200">
                     <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    AI Suggested Assessment
+                    {t('report.aiAssessment')}
                   </span>
                   <span
                     className={
@@ -411,8 +410,8 @@ export const ReportIssuePage: React.FC = () => {
                         : 'rounded-full bg-amber-50 border border-amber-300 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300 tabular-nums'
                     }
                   >
-                    {aiResult.provider === 'gemini_edge' ? 'Gemini Edge' : 'Local Fallback'} ·{' '}
-                    {Math.round(aiResult.confidence * 100)}% est. confidence
+                    {aiResult.provider === 'gemini_edge' ? t('common.geminiEdge') : t('common.localFallback')} ·{' '}
+                    {t('report.estConfidence', { pct: Math.round(aiResult.confidence * 100) })}
                   </span>
                 </div>
 
@@ -421,7 +420,7 @@ export const ReportIssuePage: React.FC = () => {
                     role="status"
                     className="rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200"
                   >
-                    <strong>Local Fallback Used:</strong>{' '}
+                    <strong>{t('report.fallbackUsed')}</strong>{' '}
                     {aiResult.fallbackSummary || 'Gemini Edge analysis was unavailable; advisory local engine used.'}
                   </div>
                 )}
@@ -444,7 +443,7 @@ export const ReportIssuePage: React.FC = () => {
                 </div>
 
                 <p className="text-xs text-slate-700 dark:text-slate-300 bg-white/80 rounded-xl p-2.5 border border-indigo-100 dark:bg-slate-900/70 dark:border-indigo-900/60">
-                  <strong>Recommended action:</strong> {aiResult.recommendedAction}
+                  <strong>{t('report.recommendedAction')}</strong> {aiResult.recommendedAction}
                 </p>
 
                 <p className="flex items-start gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
@@ -458,7 +457,7 @@ export const ReportIssuePage: React.FC = () => {
           {/* Details Form */}
           <Card className="p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">2. Issue Details</h2>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">{t('report.stepDetails')}</h2>
               <Select
                 value={reportLang}
                 onChange={(e) => setReportLang(e.target.value as SupportedLanguage)}
@@ -474,7 +473,7 @@ export const ReportIssuePage: React.FC = () => {
             </div>
 
             <div>
-              <Label htmlFor="issue-title">Short title *</Label>
+              <Label htmlFor="issue-title">{t('report.titleLabel')} *</Label>
               <Input
                 id="issue-title"
                 placeholder="e.g., Large pothole near KPHB Metro gate"
@@ -486,20 +485,20 @@ export const ReportIssuePage: React.FC = () => {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <Label htmlFor="issue-desc" className="mb-0">Description *</Label>
+                <Label htmlFor="issue-desc" className="mb-0">{t('common.description')} *</Label>
                 <button
                   type="button"
                   onClick={() => runAiAnalysis()}
                   disabled={!description.trim() && !imageUrl}
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline disabled:opacity-40 cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3" /> Re-analyze with AI
+                  <Sparkles className="w-3 h-3" /> {t('report.reAnalyze')}
                 </button>
               </div>
               <Textarea
                 id="issue-desc"
                 rows={3}
-                placeholder="Describe what you see (English, हिन्दी, or తెలుగు supported)..."
+                placeholder={t('report.descPlaceholder')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -522,7 +521,7 @@ export const ReportIssuePage: React.FC = () => {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="issue-sev">Estimated Severity</Label>
+                <Label htmlFor="issue-sev">{t('report.severityLabel')}</Label>
                 <Select
                   id="issue-sev"
                   value={severity}
@@ -530,7 +529,7 @@ export const ReportIssuePage: React.FC = () => {
                 >
                   {(Object.keys(SEVERITY_META) as IssueSeverity[]).map((sv) => (
                     <option key={sv} value={sv}>
-                      {SEVERITY_META[sv].label}
+                      {severityLabel(sv)}
                     </option>
                   ))}
                 </Select>
@@ -544,7 +543,7 @@ export const ReportIssuePage: React.FC = () => {
           <Card className="p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-indigo-600" /> 3. Location Pin *
+                <MapPin className="w-4 h-4 text-indigo-600" /> {t('report.stepLocation')} *
               </h2>
               <Button
                 type="button"
@@ -553,13 +552,13 @@ export const ReportIssuePage: React.FC = () => {
                 loading={gpsLoading}
                 onClick={handleGps}
               >
-                <LocateFixed className="w-3.5 h-3.5" /> Use GPS
+                <LocateFixed className="w-3.5 h-3.5" /> {t('report.useGps')}
               </Button>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5">
               <div>
-                <Label htmlFor="issue-loc">Hyderabad Locality</Label>
+                <Label htmlFor="issue-loc">{t('report.localityLabel')}</Label>
                 <Select
                   id="issue-loc"
                   value={locality}
@@ -573,7 +572,7 @@ export const ReportIssuePage: React.FC = () => {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="issue-addr">Street / Landmark Address *</Label>
+                <Label htmlFor="issue-addr">{t('report.addressLabel')} *</Label>
                 <Input
                   id="issue-addr"
                   value={address}
@@ -674,13 +673,13 @@ export const ReportIssuePage: React.FC = () => {
             >
               <CheckCircle2 className="w-4 h-4" />
               {submitting
-                ? 'Submitting & Prioritizing...'
+                ? t('report.submittingBtn')
                 : analyzing
-                  ? 'Waiting for AI Analysis...'
-                  : 'Submit Civic Complaint'}
+                  ? t('report.waitingAiBtn')
+                  : t('report.submitBtn')}
             </Button>
             <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
-              Your private contact details are never displayed publicly.
+              {t('report.privacyNote')}
             </p>
           </Card>
         </div>

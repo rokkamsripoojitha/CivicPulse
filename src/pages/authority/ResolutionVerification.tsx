@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { reviewResolutionEvidence, scopeComplaintsForAuthority } from '@/services/dataStore';
 import { EmptyState } from '@/components/common/Controls';
 import { CategoryBadge } from '@/components/common/Badges';
@@ -20,6 +21,7 @@ import { cn, formatDateTime } from '@/lib/utils';
 export const ResolutionVerification: React.FC = () => {
   const { user } = useAuth();
   const { resolutionEvidence: allEvidence, complaints: allComplaints, resolutionReviews } = useData();
+  const { t } = useLanguage();
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<'pending' | 'all'>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -70,10 +72,10 @@ export const ResolutionVerification: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <CheckSquare className="w-6 h-6 text-indigo-600" /> Resolution Verification
+            <CheckSquare className="w-6 h-6 text-indigo-600" /> {t('authority.verificationTitle')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Compare before-and-after repair evidence with AI-assisted quality checks before closing complaints.
+            {t('authority.verificationSubtitle')}
           </p>
         </div>
         <div className="flex gap-2">
@@ -82,31 +84,28 @@ export const ResolutionVerification: React.FC = () => {
             variant={filter === 'pending' ? 'secondary' : 'outline'}
             onClick={() => setFilter('pending')}
           >
-            Pending ({resolutionEvidence.filter((e) => e.review_status === 'pending').length})
+            {t('authority.pendingTab', { count: resolutionEvidence.filter((e) => e.review_status === 'pending').length })}
           </Button>
           <Button
             size="sm"
             variant={filter === 'all' ? 'secondary' : 'outline'}
             onClick={() => setFilter('all')}
           >
-            All History ({resolutionEvidence.length})
+            {t('authority.allHistoryTab', { count: resolutionEvidence.length })}
           </Button>
         </div>
       </div>
 
       <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
-        <span>
-          <strong>Human-in-the-Loop Policy:</strong> Automated visual comparison does not prove a
-          repair conclusively. Always inspect landmarks and work quality manually before approving.
-        </span>
+        <span>{t('authority.humanInLoop')}</span>
       </div>
 
       {items.length === 0 ? (
         <EmptyState
           icon={<CheckCircle2 className="w-6 h-6" />}
-          title="Verification queue is clear"
-          description="No pending after-repair photographs require review right now."
+          title={t('authority.queueClear')}
+          description={t('authority.queueClearDesc')}
         />
       ) : (
         <div className="space-y-5">
@@ -152,7 +151,7 @@ export const ResolutionVerification: React.FC = () => {
                   <div className="lg:col-span-6 grid grid-cols-2 gap-3">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        Before (Reported)
+                        {t('ver.beforeLabel')}
                       </span>
                       <img
                         src={ev.before_image_url}
@@ -162,7 +161,7 @@ export const ResolutionVerification: React.FC = () => {
                     </div>
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">
-                        After (Worker Proof)
+                        {t('ver.afterLabel')}
                       </span>
                       <img
                         src={ev.after_image_url}
@@ -171,9 +170,9 @@ export const ResolutionVerification: React.FC = () => {
                       />
                     </div>
                     <div className="col-span-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-                      <strong>Worker ({ev.worker_name}):</strong> {ev.worker_notes}
+                      <strong>{t('ver.workerLabel', { name: ev.worker_name })}</strong> {ev.worker_notes}
                       <span className="block text-[10px] text-slate-400 mt-0.5">
-                        Submitted {formatDateTime(ev.submitted_at)}
+                        {t('ver.submittedAt', { date: formatDateTime(ev.submitted_at) })}
                       </span>
                     </div>
                   </div>
@@ -185,7 +184,7 @@ export const ResolutionVerification: React.FC = () => {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px]">
                             <Sparkles className="w-3.5 h-3.5" />
-                            AI Check: {ev.ai_assessment_status.replace(/_/g, ' ')}
+                            {t('ver.aiCheckPrefix')} {ev.ai_assessment_status.replace(/_/g, ' ')}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <span
@@ -196,10 +195,10 @@ export const ResolutionVerification: React.FC = () => {
                                   : 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300'
                               )}
                             >
-                              {ev.ai_provider === 'gemini_edge' ? 'Gemini Edge' : 'Local Fallback'}
+                              {ev.ai_provider === 'gemini_edge' ? t('common.geminiEdge') : t('common.localFallback')}
                             </span>
                             <span className="font-mono font-bold tabular-nums">
-                              {Math.round(ev.ai_confidence * 100)}% est.
+                              {t('ver.estPct', { pct: Math.round(ev.ai_confidence * 100) })}
                             </span>
                           </div>
                         </div>
@@ -232,7 +231,7 @@ export const ResolutionVerification: React.FC = () => {
                       <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                         <Textarea
                           rows={2}
-                          placeholder="Reviewer comments (required if rejecting evidence)..."
+                          placeholder={t('authority.reviewPlaceholder')}
                           value={notesById[ev.id] || ''}
                           onChange={(e) =>
                             setNotesById((p) => ({ ...p, [ev.id]: e.target.value }))
@@ -245,7 +244,7 @@ export const ResolutionVerification: React.FC = () => {
                             loading={busyId === ev.id}
                             onClick={() => handleDecision(ev.id, 'rejected')}
                           >
-                            <AlertTriangle className="w-3.5 h-3.5" /> Reject & Rework
+                            <AlertTriangle className="w-3.5 h-3.5" /> {t('ver.rejectRework')}
                           </Button>
                           <Button
                             variant="success"
@@ -253,14 +252,14 @@ export const ResolutionVerification: React.FC = () => {
                             loading={busyId === ev.id}
                             onClick={() => handleDecision(ev.id, 'approved')}
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Approve & Mark Resolved
+                            <CheckCircle2 className="w-3.5 h-3.5" /> {t('ver.approveResolve')}
                           </Button>
                         </div>
                       </div>
                     ) : (
                       review && (
                         <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-                          <strong>Reviewed by {review.reviewer_name}:</strong> {review.comments}
+                          <strong>{t('ver.reviewedBy', { name: review.reviewer_name })}</strong> {review.comments}
                           <span className="block text-[10px] text-slate-400 mt-0.5">
                             {formatDateTime(review.reviewed_at)}
                           </span>

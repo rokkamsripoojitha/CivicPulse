@@ -19,6 +19,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CATEGORY_MAP, SEVERITY_META, STATUS_META } from '@/lib/constants';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import type { ComplaintStatus, IssueCategory, IssueSeverity, PriorityLevel } from '@/types/database';
 
@@ -49,6 +50,7 @@ export const CategoryBadge: React.FC<{ category: IssueCategory; compact?: boolea
   compact,
   className,
 }) => {
+  const { categoryLabel } = useLanguage();
   const m = CATEGORY_MAP[category] || CATEGORY_MAP.other;
   return (
     <span
@@ -61,7 +63,7 @@ export const CategoryBadge: React.FC<{ category: IssueCategory; compact?: boolea
       )}
     >
       <CategoryIcon category={category} className="w-3.5 h-3.5" />
-      <span>{compact ? m.shortLabel : m.label}</span>
+      <span>{categoryLabel(category, compact)}</span>
     </span>
   );
 };
@@ -70,6 +72,7 @@ export const StatusBadge: React.FC<{ status: ComplaintStatus; className?: string
   status,
   className,
 }) => {
+  const { statusLabel } = useLanguage();
   const m = STATUS_META[status] || STATUS_META.submitted;
   const Icon = (() => {
     switch (status) {
@@ -96,7 +99,7 @@ export const StatusBadge: React.FC<{ status: ComplaintStatus; className?: string
       )}
     >
       <Icon className="w-3 h-3 shrink-0" />
-      <span>{m.label}</span>
+      <span>{statusLabel(status)}</span>
     </span>
   );
 };
@@ -105,6 +108,7 @@ export const SeverityBadge: React.FC<{ severity: IssueSeverity; className?: stri
   severity,
   className,
 }) => {
+  const { severityLabel } = useLanguage();
   const m = SEVERITY_META[severity] || SEVERITY_META.medium;
   return (
     <span
@@ -121,7 +125,7 @@ export const SeverityBadge: React.FC<{ severity: IssueSeverity; className?: stri
         style={{ backgroundColor: m.color }}
         aria-hidden="true"
       />
-      {m.label}
+      {severityLabel(severity)}
     </span>
   );
 };
@@ -131,6 +135,7 @@ export const PriorityBadge: React.FC<{
   level: PriorityLevel;
   className?: string;
 }> = ({ score, level, className }) => {
+  const { severityLabel, t } = useLanguage();
   const m = SEVERITY_META[level] || SEVERITY_META.medium;
   return (
     <span
@@ -141,7 +146,7 @@ export const PriorityBadge: React.FC<{
         m.border,
         className
       )}
-      title={`Priority Score: ${score}/100 (${m.label})`}
+      title={t('common.scoreOutOf', { score, level: severityLabel(level) })}
     >
       <span className="font-bold">{score}</span>
       <span className="opacity-65 text-[10px]">/100</span>

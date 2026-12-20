@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 export const AssistantPanel: React.FC = () => {
   const { user } = useAuth();
   const { complaints, departments } = useData();
-  const { language } = useLanguage();
+  const { language, t, roleLabel } = useLanguage();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
@@ -20,31 +20,29 @@ export const AssistantPanel: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (user && messages.length === 0) {
-      const roleTitle =
-        user.role === 'citizen'
-          ? 'Citizen Assistant'
-          : user.role === 'worker'
-            ? 'Field Crew Assistant'
-            : 'Municipal Ops Assistant';
-      setMessages([
-        {
-          id: 'welcome',
-          role: 'assistant',
-          content: `Hello **${user.full_name.split(' ')[0]}**! I'm your **CivicPulse ${roleTitle}**. Ask me about ${
-            user.role === 'citizen'
-              ? 'your complaints, nearby issues, or how resolution works.'
-              : user.role === 'worker'
-                ? 'priority tasks or after-repair photo tips.'
-                : 'critical complaints, recurring hotspots, or department workload.'
-          }`,
-          timestamp: new Date().toISOString(),
-          suggestions: getSuggestedPrompts(user.role),
-          disclaimer: 'Scoped strictly to your role permissions.',
-        },
-      ]);
-    }
-  }, [user, messages.length]);
+    if (!user) return;
+    const firstName = user.full_name.split(' ')[0];
+    const welcomeText =
+      user.role === 'citizen'
+        ? t('assistant.welcomeCitizen', { name: firstName })
+        : user.role === 'worker'
+          ? t('assistant.welcomeWorker', { name: firstName })
+          : t('assistant.welcomeAuthority', { name: firstName });
+
+    setMessages((prev) => {
+      const welcomeMsg: AssistantMessage = {
+        id: 'welcome',
+        role: 'assistant',
+        content: welcomeText,
+        timestamp: prev[0]?.timestamp || new Date().toISOString(),
+        suggestions: getSuggestedPrompts(user.role, language),
+        disclaimer: t('assistant.disclaimer'),
+      };
+      if (prev.length === 0) return [welcomeMsg];
+      if (prev[0]?.id === 'welcome') return [welcomeMsg, ...prev.slice(1)];
+      return prev;
+    });
+  }, [user, language, t]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -98,7 +96,7 @@ export const AssistantPanel: React.FC = () => {
         onClick={() => setOpen((v) => !v)}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.94 }}
-        aria-label={open ? 'Close AI Assistant' : 'Open CivicPulse AI Assistant'}
+        aria-label={open ? t('assistant.close') : t('assistant.open')}
         className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 inline-flex h-13 w-13 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xl shadow-indigo-600/30 hover:bg-indigo-700 transition-colors cursor-pointer"
       >
         {open ? <X className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
@@ -122,9 +120,9 @@ export const AssistantPanel: React.FC = () => {
                   <Bot className="w-4 h-4 text-indigo-200" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold leading-tight">CivicPulse AI</p>
-                  <p className="text-[11px] text-indigo-200/90 capitalize">
-                    {user.role.replace('_', ' ')} context
+                  <p className="text-sm font-semibold leading-tight">{t('assistant.title')}</p>
+                  <p className="text-[11px] text-indigo-200/90">
+                    {t('assistant.contextLabel', { role: roleLabel(user.role) })}
                   </p>
                 </div>
               </div>
@@ -203,14 +201,14 @@ export const AssistantPanel: React.FC = () => {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask CivicPulse AI..."
-                aria-label="Message AI assistant"
+                placeholder={t('assistant.placeholder')}
+                aria-label={t('assistant.placeholder')}
                 className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || typing}
-                aria-label="Send message"
+                aria-label={t('assistant.send')}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />

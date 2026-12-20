@@ -1078,6 +1078,7 @@ export async function submitResolutionEvidence(
     category: target.category,
     description: target.description,
     workerNotes,
+    language: actor.preferred_language || 'en',
   });
 
   const storedAfterRef = await saveUploadedImage(afterImageUrl);

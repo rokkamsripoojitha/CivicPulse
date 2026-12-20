@@ -783,8 +783,9 @@ export async function verifyResolutionImages(params: {
   category: IssueCategory;
   description: string;
   workerNotes: string;
+  language?: SupportedLanguage;
 }): Promise<ResolutionVerificationResult> {
-  const { beforeUrl, afterUrl, category, description, workerNotes } = params;
+  const { beforeUrl, afterUrl, category, description, workerNotes, language = 'en' } = params;
 
   if (isEdgeAiEnabled && supabase) {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -802,6 +803,7 @@ export async function verifyResolutionImages(params: {
           afterMimeType: afterImg.mimeType,
           category,
           description,
+          language,
         },
       });
       const timeoutPromise = new Promise<never>((_, reject) => {

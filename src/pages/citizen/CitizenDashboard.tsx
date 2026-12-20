@@ -31,7 +31,7 @@ import type { Complaint, IssueCategory } from '@/types/database';
 export const CitizenDashboard: React.FC = () => {
   const { user } = useAuth();
   const { complaints, confirmations, alerts } = useData();
-  const { t } = useLanguage();
+  const { t, categoryLabel } = useLanguage();
   const [selected, setSelected] = useState<Complaint | null>(null);
   const [mapCategory, setMapCategory] = useState<'all' | IssueCategory>('all');
   const [feedSearch, setFeedSearch] = useState('');
@@ -73,20 +73,19 @@ export const CitizenDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {t('welcome')}, {user?.full_name.split(' ')[0]} 👋
+            {t('citizen.welcome')}, {user?.full_name.split(' ')[0]} 👋
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Track your civic reports and see live neighborhood updates around{' '}
+            {t('citizen.dashboardSubtitle')}{' '}
             <strong className="font-medium text-slate-700 dark:text-slate-200">
               {user?.locality || 'Hyderabad'}
             </strong>
-            .
           </p>
         </div>
         <Link to="/citizen/report" className="shrink-0">
           <Button size="lg" className="w-full sm:w-auto shadow-md shadow-indigo-600/20">
             <Plus className="w-4 h-4" />
-            {t('reportIssue')}
+            {t('nav.reportIssue')}
           </Button>
         </Link>
       </div>
@@ -102,14 +101,14 @@ export const CitizenDashboard: React.FC = () => {
       >
         {[
           {
-            label: t('totalSubmitted'),
+            label: t('citizen.totalSubmitted'),
             value: myComplaints.length,
             icon: FileText,
             tint: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
             border: 'border-indigo-100 dark:border-indigo-900/50',
           },
           {
-            label: t('inProgress'),
+            label: t('citizen.inProgress'),
             value: inProgressCount,
             icon: Clock,
             tint: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
@@ -123,7 +122,7 @@ export const CitizenDashboard: React.FC = () => {
             border: 'border-emerald-100 dark:border-emerald-900/50',
           },
           {
-            label: 'Issues Confirmed',
+            label: t('dash.issuesConfirmed'),
             value: myConfirmCount,
             icon: ThumbsUp,
             tint: 'bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400',
@@ -156,10 +155,10 @@ export const CitizenDashboard: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Interactive Civic Issues Map
+                {t('dash.interactiveMap')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {filteredMapIssues.length} active/resolved reports across Hyderabad
+                {t('dash.reportsAcrossHyd', { count: filteredMapIssues.length })}
               </p>
             </div>
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
@@ -173,7 +172,7 @@ export const CitizenDashboard: React.FC = () => {
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
                 )}
               >
-                All
+                {t('common.all')}
               </button>
               {CATEGORIES.slice(0, 5).map((cat) => (
                 <button
@@ -187,7 +186,7 @@ export const CitizenDashboard: React.FC = () => {
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
                   )}
                 >
-                  {cat.shortLabel}
+                  {categoryLabel(cat.id, true)}
                 </button>
               ))}
             </div>
@@ -207,13 +206,13 @@ export const CitizenDashboard: React.FC = () => {
           <div className="border-b border-slate-100 p-4 space-y-2.5 dark:border-slate-800">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Service Requests Nearby
+                {t('dash.serviceNearby')}
               </h2>
               <Link
                 to="/citizen/nearby"
                 className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
               >
-                View all
+                {t('common.viewAll')}
               </Link>
             </div>
             <div className="relative">
@@ -222,7 +221,7 @@ export const CitizenDashboard: React.FC = () => {
                 type="search"
                 value={feedSearch}
                 onChange={(e) => setFeedSearch(e.target.value)}
-                placeholder="Filter by street, issue, ID..."
+                placeholder={t('dash.filterPlaceholder')}
                 className="h-8.5 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -278,12 +277,12 @@ export const CitizenDashboard: React.FC = () => {
               to="/citizen/complaints"
               className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
             >
-              Manage all <ArrowRight className="w-3.5 h-3.5" />
+              {t('dash.manageAll')} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           {myComplaints.length === 0 ? (
             <p className="text-xs text-slate-500 py-6 text-center">
-              You haven’t submitted a complaint yet. Click <strong>Report an Issue</strong> to start!
+              {t('dash.emptyMine')}
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -348,10 +347,10 @@ export const CitizenDashboard: React.FC = () => {
               <Sparkles className="w-3.5 h-3.5" /> {t('howItWorks')}
             </h2>
             <ol className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-              <li><strong>1. Report:</strong> Upload a photo & pin location in seconds.</li>
-              <li><strong>2. AI Triage:</strong> Auto-detects type, severity & duplicates.</li>
-              <li><strong>3. Repair:</strong> Assigned department dispatches field crew.</li>
-              <li><strong>4. Verify:</strong> Before/after proof checked before closing.</li>
+              <li><strong>{t('dash.step1Title')}</strong> {t('dash.step1Desc')}</li>
+              <li><strong>{t('dash.step2Title')}</strong> {t('dash.step2Desc')}</li>
+              <li><strong>{t('dash.step3Title')}</strong> {t('dash.step3Desc')}</li>
+              <li><strong>{t('dash.step4Title')}</strong> {t('dash.step4Desc')}</li>
             </ol>
           </Card>
         </div>

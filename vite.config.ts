@@ -28,6 +28,7 @@ export default defineConfig({
           motion: ['motion'],
           charts: ['recharts'],
           maps: ['leaflet', 'react-leaflet'],
+          supabase: ['@supabase/supabase-js'],
         },
       },
     },

@@ -5,9 +5,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowRight, CheckCircle2, Lock, Mail, MapPin, Phone, User } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { HYDERABAD_LOCALITIES, LANGUAGE_LABELS } from '@/lib/constants';
 import { BrandLogo } from '@/components/common/BrandLogo';
-import { ThemeToggle } from '@/components/common/Controls';
+import { LanguageSwitcher, ThemeToggle } from '@/components/common/Controls';
 import { Button, Input, Label, Select } from '@/components/ui/primitives';
 import type { SupportedLanguage } from '@/types/database';
 
@@ -28,6 +29,7 @@ type RegisterValues = z.infer<typeof registerSchema>;
 
 export const RegisterPage: React.FC = () => {
   const { register: signup } = useAuth();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState('');
 
@@ -40,7 +42,7 @@ export const RegisterPage: React.FC = () => {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       locality: 'Gachibowli',
-      preferredLanguage: 'en',
+      preferredLanguage: language,
     },
   });
 
@@ -70,14 +72,17 @@ export const RegisterPage: React.FC = () => {
           <Link to="/">
             <BrandLogo />
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <ThemeToggle />
+          </div>
         </div>
 
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Create Citizen Account</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t('auth.createCitizenAccount')}</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Report local civic issues, track resolutions, and confirm nearby reports.{' '}
+          {t('auth.registerSubtitle')}{' '}
           <Link to="/login" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
-            Already registered?
+            {t('auth.alreadyRegistered')}
           </Link>
         </p>
 
@@ -89,7 +94,7 @@ export const RegisterPage: React.FC = () => {
           )}
 
           <div>
-            <Label htmlFor="fullName">Full name</Label>
+            <Label htmlFor="fullName">{t('auth.fullName')}</Label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <Input id="fullName" className="pl-9" placeholder="Ananya Reddy" {...register('fullName')} />
@@ -99,7 +104,7 @@ export const RegisterPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <Label htmlFor="reg-email">Email</Label>
+              <Label htmlFor="reg-email">{t('auth.email')}</Label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input id="reg-email" type="email" className="pl-9" placeholder="you@email.com" {...register('email')} />
@@ -107,7 +112,7 @@ export const RegisterPage: React.FC = () => {
               {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
             </div>
             <div>
-              <Label htmlFor="phone">Phone (optional)</Label>
+              <Label htmlFor="phone">{t('auth.phoneOptional')}</Label>
               <div className="relative">
                 <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input id="phone" className="pl-9" placeholder="+91 98490 00000" {...register('phone')} />
@@ -117,7 +122,7 @@ export const RegisterPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <Label htmlFor="locality">Locality</Label>
+              <Label htmlFor="locality">{t('common.locality')}</Label>
               <div className="relative">
                 <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Select id="locality" className="pl-9" {...register('locality')}>
@@ -130,7 +135,7 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <Label htmlFor="preferredLanguage">Preferred Language</Label>
+              <Label htmlFor="preferredLanguage">{t('auth.preferredLanguage')}</Label>
               <Select id="preferredLanguage" {...register('preferredLanguage')}>
                 {(Object.keys(LANGUAGE_LABELS) as SupportedLanguage[]).map((code) => (
                   <option key={code} value={code}>
@@ -142,7 +147,7 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <div>
-            <Label htmlFor="reg-password">Password</Label>
+            <Label htmlFor="reg-password">{t('auth.password')}</Label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
@@ -155,9 +160,9 @@ export const RegisterPage: React.FC = () => {
             </div>
             <div className="mt-2 flex flex-wrap gap-3 text-[11px]">
               {[
-                { ok: pwd.length >= 8, label: '8+ chars' },
-                { ok: /[A-Z]/.test(pwd), label: 'Uppercase' },
-                { ok: /[0-9]/.test(pwd), label: 'Number' },
+                { ok: pwd.length >= 8, label: t('auth.pwdRuleChars') },
+                { ok: /[A-Z]/.test(pwd), label: t('auth.pwdRuleUpper') },
+                { ok: /[0-9]/.test(pwd), label: t('auth.pwdRuleNumber') },
               ].map((req) => (
                 <span
                   key={req.label}
@@ -171,13 +176,12 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
-            Create Citizen Account <ArrowRight className="w-4 h-4" />
+            {t('auth.createCitizenAccount')} <ArrowRight className="w-4 h-4" />
           </Button>
         </form>
 
         <p className="mt-4 text-center text-[11px] text-slate-400">
-          Public registration creates Citizen accounts only. Municipal staff accounts are
-          provisioned securely by administrators.
+          {t('auth.citizenOnlyNote')}
         </p>
       </div>
     </div>

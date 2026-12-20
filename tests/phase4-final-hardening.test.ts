@@ -112,19 +112,25 @@ describe('Phase 4 Consolidated Hardening — SQL, Adapter & UI Contracts', () =>
   });
 
   it('AuthorityLayout and PublicAccountability use mode-truthful indicators and ResolutionVerification distinguishes AI provider', () => {
+    const i18nSrc = fs.readFileSync(path.resolve('src/i18n/translations.ts'), 'utf-8');
     const authLayout = fs.readFileSync(path.resolve('src/layouts/AuthorityLayout.tsx'), 'utf-8');
-    expect(authLayout).toContain('Demo · Hyderabad');
-    expect(authLayout).toContain('Live Supabase');
+    expect(authLayout).toContain("t('common.demoMode')");
+    expect(authLayout).toContain("t('common.liveSupabase')");
     expect(authLayout).not.toContain('Live Hyderabad Ops');
+    expect(i18nSrc).toContain("'common.demoMode': 'Demo · Hyderabad'");
+    expect(i18nSrc).toContain("'common.liveSupabase': 'Live Supabase'");
 
     const acct = fs.readFileSync(path.resolve('src/pages/authority/PublicAccountability.tsx'), 'utf-8');
     expect(acct).toContain('isDemoModeActive');
-    expect(acct).toContain('Service Index');
+    expect(acct).toContain("t('authority.serviceIndex')");
+    expect(i18nSrc).toContain("'authority.serviceIndex': 'Service Index'");
 
     const verif = fs.readFileSync(path.resolve('src/pages/authority/ResolutionVerification.tsx'), 'utf-8');
-    expect(verif).toContain('Gemini Edge');
-    expect(verif).toContain('Local Fallback');
+    expect(verif).toContain("t('common.geminiEdge')");
+    expect(verif).toContain("t('common.localFallback')");
     expect(verif).toContain('pb-20');
+    expect(i18nSrc).toContain("'common.geminiEdge': 'Gemini Edge'");
+    expect(i18nSrc).toContain("'common.localFallback': 'Local Fallback'");
 
     const app = fs.readFileSync(path.resolve('src/App.tsx'), 'utf-8');
     expect(app).toContain('position="bottom-left"');
