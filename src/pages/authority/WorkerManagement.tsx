@@ -1,0 +1,189 @@
+import React, { useState } from 'react';
+import { toast } from 'sonner';
+import { HardHat, MapPin, Phone, Plus, Star, Mail } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { addWorker, updateWorkerStatus } from '@/services/dataStore';
+import { Button, Card, Input, Label, Select } from '@/components/ui/primitives';
+import { cn, getInitials } from '@/lib/utils';
+import type { Worker } from '@/types/database';
+
+export const WorkerManagement: React.FC = () => {
+  const { user } = useAuth();
+  const { workers, departments, complaints } = useData();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [deptId, setDeptId] = useState(departments[0]?.id || 'dept-rdi');
+  const [designation, setDesignation] = useState('Field Technician');
+  const [zone, setZone] = useState('IT Corridor');
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    try {
+      await addWorker(user, {
+        full_name: fullName,
+        email,
+        phone,
+        department_id: deptId,
+        designation,
+        zone,
+        status: 'available',
+      });
+      toast.success(`Added ${fullName} to worker roster.`);
+      setModalOpen(false);
+      setFullName('');
+      setEmail('');
+      setPhone('');
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleStatusChange = async (w: Worker, status: Worker['status']) => {
+    if (!user) return;
+    await updateWorkerStatus(user, w.id, status);
+    toast.success(`${w.full_name} marked ${status.replace('_', ' ')}.`);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <HardHat className="w-6 h-6 text-indigo-600" /> Field Worker Management
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Track crew availability, active task load, completed repairs, and ratings.
+          </p>
+        </div>
+        <Button onClick={() => setModalOpen(true)}>
+          <Plus className="w-4 h-4" /> Add Field Worker
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {workers.map((w) => {
+          const dept = departments.find((d) => d.id === w.department_id);
+          const activeTasks = complaints.filter(
+            (c) => c.assigned_worker_id === w.id && !['resolved', 'withdrawn', 'rejected'].includes(c.status)
+          ).length;
+
+          return (
+            <Card key={w.id} className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-white font-bold text-sm"
+                    style={{ backgroundColor: dept?.color || '#4F46E5' }}
+                  >
+                    {getInitials(w.full_name)}
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">{w.full_name}</h3>
+                    <p className="text-[11px] text-slate-500">{w.designation}</p>
+                  </div>
+                </div>
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[10px] font-bold uppercase',
+                    w.status === 'available'
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                      : w.status === 'busy'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                        : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  )}
+                >
+                  {w.status.replace('_', ' ')}
+                </span>
+              </div>
+
+              <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+                <p className="font-semibold text-slate-800 dark:text-slate-200">{dept?.name || 'General'}</p>
+                <p className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {w.zone}</p>
+                <p className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> {w.phone}</p>
+                <p className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> {w.email}</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center dark:bg-slate-800/60">
+                <div>
+                  <p className="text-base font-bold text-indigo-600 tabular-nums">{activeTasks}</p>
+                  <p className="text-[10px] text-slate-500">Active</p>
+                </div>
+                <div>
+                  <p className="text-base font-bold text-emerald-600 tabular-nums">{w.completed_count}</p>
+                  <p className="text-[10px] text-slate-500">Done</p>
+                </div>
+                <div>
+                  <p className="text-base font-bold text-amber-500 tabular-nums inline-flex items-center gap-0.5">
+                    <Star className="w-3 h-3 fill-amber-400" /> {w.avg_rating ? w.avg_rating.toFixed(1) : '—'}
+                  </p>
+                  <p className="text-[10px] text-slate-500">Rating</p>
+                </div>
+              </div>
+
+              <Select
+                className="h-8 text-xs"
+                value={w.status}
+                onChange={(e) => handleStatusChange(w, e.target.value as Worker['status'])}
+                aria-label={`Change status for ${w.full_name}`}
+              >
+                <option value="available">Available</option>
+                <option value="busy">Busy / Dispatched</option>
+                <option value="off_duty">Off Duty</option>
+              </Select>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Add Worker Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleAdd}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+          >
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Add Field Worker</h3>
+            <div>
+              <Label>Full Name *</Label>
+              <Input required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Email *</Label>
+                <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div>
+                <Label>Phone *</Label>
+                <Input required value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Department</Label>
+                <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
+                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </Select>
+              </div>
+              <div>
+                <Label>Zone</Label>
+                <Input value={zone} onChange={(e) => setZone(e.target.value)} required />
+              </div>
+            </div>
+            <div>
+              <Label>Designation</Label>
+              <Input value={designation} onChange={(e) => setDesignation(e.target.value)} required />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button type="submit">Add Worker</Button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,98 @@
+import React from 'react';
+import { Globe, Moon, Sun, Info } from 'lucide-react';
+import { useTheme } from '@/contexts/ThemeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { LANGUAGE_LABELS } from '@/lib/constants';
+import type { SupportedLanguage } from '@/types/database';
+import { cn } from '@/lib/utils';
+
+export const ThemeToggle: React.FC<{ className?: string; light?: boolean }> = ({ className, light }) => {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+      title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+      className={cn(
+        'inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer',
+        light
+          ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800',
+        className
+      )}
+    >
+      {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+    </button>
+  );
+};
+
+export const LanguageSwitcher: React.FC<{ className?: string; light?: boolean }> = ({ className, light }) => {
+  const { language, setLanguage } = useLanguage();
+  return (
+    <div className={cn('relative inline-flex items-center', className)}>
+      <Globe
+        className={cn(
+          'w-3.5 h-3.5 absolute left-2.5 pointer-events-none',
+          light ? 'text-indigo-200' : 'text-slate-500 dark:text-slate-400'
+        )}
+      />
+      <select
+        value={language}
+        onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+        aria-label="Select interface language"
+        className={cn(
+          'h-9 rounded-lg border pl-8 pr-6 text-xs font-medium transition-colors cursor-pointer appearance-none',
+          light
+            ? 'border-white/20 bg-white/10 text-white hover:bg-white/20 [&>option]:text-slate-900'
+            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+        )}
+      >
+        {(Object.keys(LANGUAGE_LABELS) as SupportedLanguage[]).map((code) => (
+          <option key={code} value={code}>
+            {LANGUAGE_LABELS[code].native}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+};
+
+export const DemoBanner: React.FC<{ className?: string }> = ({ className }) => {
+  const { t } = useLanguage();
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-800 dark:border-indigo-900/70 dark:bg-indigo-950/40 dark:text-indigo-200',
+        className
+      )}
+    >
+      <Info className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+      <span>
+        <strong className="font-semibold">Illustrative Demo Data:</strong> {t('demoNotice')}.
+      </span>
+    </div>
+  );
+};
+
+export const EmptyState: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+  className?: string;
+}> = ({ icon, title, description, action, className }) => (
+  <div
+    className={cn(
+      'flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/40',
+      className
+    )}
+  >
+    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+      {icon}
+    </div>
+    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h3>
+    <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">{description}</p>
+    {action && <div className="mt-4">{action}</div>}
+  </div>
+);

@@ -1,0 +1,211 @@
+import React, { useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  BarChart3,
+  Brain,
+  Building2,
+  CheckSquare,
+  ClipboardList,
+  HardHat,
+  LayoutDashboard,
+  LogOut,
+  Map,
+  Menu,
+  Scale,
+  Search,
+  Settings,
+  X,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { ROLE_LABEL } from '@/lib/constants';
+import { BrandLogo } from '@/components/common/BrandLogo';
+import { LanguageSwitcher, ThemeToggle } from '@/components/common/Controls';
+import { AssistantPanel } from '@/components/assistant/AssistantPanel';
+import { cn, getInitials } from '@/lib/utils';
+
+export const AuthorityLayout: React.FC = () => {
+  const { user, logout } = useAuth();
+  const { complaints, resolutionEvidence } = useData();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [globalQuery, setGlobalQuery] = useState('');
+
+  const openCount = complaints.filter(
+    (c) => !['resolved', 'withdrawn', 'rejected'].includes(c.status)
+  ).length;
+  const pendingVerifyCount = resolutionEvidence.filter((e) => e.review_status === 'pending').length;
+  const dupFlagCount = complaints.filter((c) => c.is_duplicate_flagged).length;
+
+  const navItems = [
+    { to: '/authority', label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: '/authority/map', label: 'Live Issue Map', icon: Map, badge: openCount },
+    { to: '/authority/complaints', label: 'All Complaints', icon: ClipboardList, badge: complaints.length },
+    { to: '/authority/ai-insights', label: 'AI Insights', icon: Brain, badge: dupFlagCount || undefined, badgeColor: 'amber' as const },
+    { to: '/authority/departments', label: 'Departments', icon: Building2 },
+    { to: '/authority/workers', label: 'Worker Roster', icon: HardHat },
+    { to: '/authority/verification', label: 'Resolution Verify', icon: CheckSquare, badge: pendingVerifyCount || undefined, badgeColor: 'red' as const },
+    { to: '/authority/analytics', label: 'Analytics & Reports', icon: BarChart3 },
+    { to: '/authority/accountability', label: 'Public Accountability', icon: Scale },
+    { to: '/authority/settings', label: 'Settings & Audit', icon: Settings },
+  ];
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    navigate(`/authority/complaints${globalQuery.trim() ? `?q=${encodeURIComponent(globalQuery.trim())}` : ''}`);
+  };
+
+  const renderSidebarContent = () => (
+    <div className="flex h-full flex-col justify-between">
+      <div>
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 dark:border-slate-800">
+          <div>
+            <BrandLogo />
+            <p className="mt-0.5 pl-[44px] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Operations Console
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="lg:hidden rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="p-3 space-y-0.5 overflow-y-auto">
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-medium transition-all',
+                  isActive
+                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className="flex items-center gap-2.5 truncate">
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : item.badgeColor === 'red'
+                            ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                            : item.badgeColor === 'amber'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      )}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+
+      <div className="border-t border-slate-100 p-3 dark:border-slate-800 space-y-2">
+        <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/70">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F2547] text-xs font-bold text-white dark:bg-indigo-600">
+            {getInitials(user?.full_name || 'A')}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+              {user?.full_name}
+            </p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+              {user ? ROLE_LABEL[user.role] : ''}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            logout();
+            navigate('/');
+          }}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors dark:text-slate-400 dark:hover:bg-red-950/40 cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" /> Sign out
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-slate-950">
+      {/* Desktop Fixed Sidebar (inspired by Authority mockup #2) */}
+      <aside className="hidden lg:block w-62 shrink-0 border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 sticky top-0 h-screen overflow-y-auto">
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-slate-950/50" onClick={() => setSidebarOpen(false)} />
+          <aside className="relative z-10 h-full w-68 bg-white shadow-2xl dark:bg-slate-900">
+            {renderSidebarContent()}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 lg:px-6 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open authority navigation"
+              className="lg:hidden rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <form onSubmit={handleGlobalSearch} className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={globalQuery}
+                onChange={(e) => setGlobalQuery(e.target.value)}
+                placeholder="Search issue IDs, localities, departments..."
+                aria-label="Global authority search"
+                className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </form>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live Hyderabad Ops
+            </span>
+            <LanguageSwitcher className="hidden md:inline-flex" />
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main className="flex-1 min-w-0 p-4 sm:p-5 lg:p-6">
+          <div className="mx-auto max-w-[1440px]">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      <AssistantPanel />
+    </div>
+  );
+};
