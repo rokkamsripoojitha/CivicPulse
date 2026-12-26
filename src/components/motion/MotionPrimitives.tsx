@@ -61,7 +61,7 @@ export const SpotlightCard: React.FC<{
       whileHover={{ y: -2 }}
       transition={{ duration: 0.18, ease: EASE_PREMIUM }}
       className={cn(
-        'relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white cp-card dark:border-slate-800 dark:bg-slate-900',
+        'relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white cp-card dark:border-[#1E2B4A] dark:bg-[#111A30]',
         onClick && 'cursor-pointer',
         className
       )}

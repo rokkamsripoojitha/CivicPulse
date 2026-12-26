@@ -4,6 +4,7 @@ import type {
   IssueCategory,
   IssueSeverity,
   Profile,
+  ResolutionEvidence,
   SupportedLanguage,
   Worker,
 } from '@/types/database';
@@ -61,6 +62,11 @@ export interface AuthRepository {
 
 export interface DataSnapshot extends Omit<CivicPulseDB, 'users' | 'nextComplaintSequence'> {}
 
+export type SubmittedEvidenceSummary = Pick<
+  ResolutionEvidence,
+  'id' | 'ai_assessment_status' | 'ai_confidence' | 'ai_provider'
+>;
+
 export interface DataRepository {
   fetchSnapshot(actor: Profile): Promise<DataSnapshot>;
   createComplaint(actor: Profile, input: CreateComplaintInput): Promise<Complaint>;
@@ -84,7 +90,13 @@ export interface DataRepository {
   ): Promise<{ updated: number }>;
   updateStatus(actor: Profile, complaintId: string, status: ComplaintStatus, note: string): Promise<void>;
   overridePriority(actor: Profile, complaintId: string, newScore: number, reason: string): Promise<void>;
-  submitEvidence(actor: Profile, complaintId: string, afterImageUrl: string, workerNotes: string): Promise<void>;
+  escalateComplaint(actor: Profile, complaintId: string, reason: string): Promise<void>;
+  submitEvidence(
+    actor: Profile,
+    complaintId: string,
+    afterImageUrl: string,
+    workerNotes: string
+  ): Promise<SubmittedEvidenceSummary>;
   reviewEvidence(
     actor: Profile,
     evidenceId: string,

@@ -4,14 +4,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
-import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/common/Badges';
+import { CategoryBadge, PriorityBadge, SlaBadge, StatusBadge } from '@/components/common/Badges';
+import { computeComplaintSla } from '@/lib/sla';
 import { Card } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 import type { Complaint } from '@/types/database';
 
 export const DepartmentManagement: React.FC = () => {
   const { user } = useAuth();
-  const { departments: allDepartments, complaints, workers } = useData();
+  const { departments: allDepartments, complaints, workers, statusHistory } = useData();
   const { t } = useLanguage();
   const departments = useMemo(
     () =>
@@ -47,7 +48,9 @@ export const DepartmentManagement: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {departments.map((d) => {
           const dComplaints = complaints.filter((c) => c.department_id === d.id && c.status !== 'withdrawn');
-          const open = dComplaints.filter((c) => !['resolved', 'rejected'].includes(c.status)).length;
+          const openList = dComplaints.filter((c) => !['resolved', 'rejected'].includes(c.status));
+          const open = openList.length;
+          const overdue = openList.filter((c) => computeComplaintSla(c, statusHistory, d).isOverdue).length;
           const resolved = dComplaints.filter((c) => c.status === 'resolved').length;
           const dWorkers = workers.filter((w) => w.department_id === d.id);
           const isSelected = d.id === selectedDeptId;
@@ -84,10 +87,14 @@ export const DepartmentManagement: React.FC = () => {
               <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-3">
                 {d.description}
               </p>
-              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
+              <div className="grid grid-cols-4 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
                 <div>
                   <p className="text-lg font-extrabold text-amber-600 tabular-nums">{open}</p>
                   <p className="text-[10px] text-slate-500">{t('dept.open')}</p>
+                </div>
+                <div>
+                  <p className={cn('text-lg font-extrabold tabular-nums', overdue > 0 ? 'text-rose-600' : 'text-slate-400')}>{overdue}</p>
+                  <p className="text-[10px] text-slate-500">{t('dept.overdue')}</p>
                 </div>
                 <div>
                   <p className="text-lg font-extrabold text-emerald-600 tabular-nums">{resolved}</p>
@@ -124,31 +131,35 @@ export const DepartmentManagement: React.FC = () => {
             {deptComplaints.length === 0 ? (
               <p className="p-6 text-center text-xs text-slate-500">{t('dept.emptyQueue', { name: activeDept.name })}</p>
             ) : (
-              deptComplaints.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelectedComplaint(c)}
-                  className="w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-indigo-600">{c.complaint_number}</span>
-                      <span className="text-xs text-slate-400">{c.locality}</span>
+              deptComplaints.map((c) => {
+                const sla = computeComplaintSla(c, statusHistory, activeDept);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setSelectedComplaint(c)}
+                    className="w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-indigo-600">{c.complaint_number}</span>
+                        <span className="text-xs text-slate-400">{c.locality}</span>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{c.title}</p>
                     </div>
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{c.title}</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {c.status === 'resolved' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                    ) : c.severity === 'critical' ? (
-                      <AlertTriangle className="w-4 h-4 text-red-500" />
-                    ) : null}
-                    <PriorityBadge score={c.priority_score} level={c.priority_level} />
-                    <StatusBadge status={c.status} />
-                  </div>
-                </button>
-              ))
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {c.status === 'resolved' ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      ) : c.severity === 'critical' ? (
+                        <AlertTriangle className="w-4 h-4 text-red-500" />
+                      ) : null}
+                      <SlaBadge status={sla.status} countdownLabel={sla.countdownLabel} />
+                      <PriorityBadge score={c.priority_score} level={c.priority_level} />
+                      <StatusBadge status={c.status} />
+                    </div>
+                  </button>
+                );
+              })
             )}
           </div>
         </Card>

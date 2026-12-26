@@ -45,41 +45,48 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Sticky Navbar with shrink effect */}
+      {/* Clean, balanced sticky header */}
       <header
         className={cn(
-          'sticky top-0 z-30 transition-all duration-200',
+          'sticky top-0 z-30 border-b transition-all duration-200',
           scrolled
-            ? 'h-14 border-b border-slate-200/90 bg-white/90 backdrop-blur-md shadow-sm dark:border-slate-800 dark:bg-slate-950/90'
-            : 'h-18 bg-transparent'
+            ? 'h-16 border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs dark:border-slate-800 dark:bg-slate-950/95'
+            : 'h-18 border-slate-200/60 bg-white/80 backdrop-blur-sm dark:border-slate-800/60 dark:bg-slate-950/80'
         )}
       >
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" aria-label="CivicPulse Home">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+          <Link to="/" aria-label="CivicPulse Home" className="shrink-0">
             <BrandLogo />
           </Link>
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <a href="#how-it-works" className="hover:text-indigo-600 transition-colors">{t('landing.howItWorks')}</a>
-            <a href="#ai-engine" className="hover:text-indigo-600 transition-colors">{t('nav.aiInsights')}</a>
-            <a href="#portals" className="hover:text-indigo-600 transition-colors">{t('landing.ctaDemo')}</a>
-            <a href="#impact" className="hover:text-indigo-600 transition-colors">{t('landing.impactTitle')}</a>
+
+          <nav className="hidden lg:flex items-center gap-8 text-sm font-medium text-slate-600 dark:text-slate-300">
+            <a href="#how-it-works" className="whitespace-nowrap hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+              {t('landing.howItWorks')}
+            </a>
+            <a href="#ai-engine" className="whitespace-nowrap hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+              {t('nav.aiInsights')}
+            </a>
+            <a href="#portals" className="whitespace-nowrap hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+              {t('landing.ctaDemo')}
+            </a>
           </nav>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-2.5 shrink-0">
             <LanguageSwitcher className="hidden sm:inline-flex" />
             <ThemeToggle />
             {user ? (
-              <Button size="sm" onClick={() => navigate(ROLE_HOME_ROUTE[user.role])}>
+              <Button size="sm" onClick={() => navigate(ROLE_HOME_ROUTE[user.role])} className="whitespace-nowrap">
                 Open Portal <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             ) : (
               <>
                 <Link
                   to="/login"
-                  className="hidden sm:inline-flex items-center px-3 py-1.5 text-sm font-medium text-slate-700 hover:text-indigo-600 dark:text-slate-300"
+                  className="hidden sm:inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
                 >
                   {t('common.signIn')}
                 </Link>
-                <Button size="sm" onClick={() => navigate('/register')}>
+                <Button size="sm" onClick={() => navigate('/register')} className="h-9 px-4 whitespace-nowrap">
                   {t('common.createAccount')}
                 </Button>
               </>
@@ -154,7 +161,7 @@ export const LandingPage: React.FC = () => {
                   className="inline-flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  {t('land.authorityDemo')}
+                  {t('common.signIn')}
                 </Link>
               </motion.div>
 
@@ -327,79 +334,83 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Two Distinct Portals */}
-      <section id="portals" className="border-y border-slate-200 bg-white py-20 dark:border-slate-800 dark:bg-slate-900/50">
+      {/* Two Distinct Portals — balanced, calm neutral cards */}
+      <section id="portals" className="border-y border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-slate-900/40">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <ScrollReveal className="max-w-2xl mb-12">
-            <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <ScrollReveal className="max-w-2xl mb-10">
+            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               {t('land.portalsEyebrow')}
             </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               {t('land.portalsTitle')}
             </h2>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             {/* Citizen Portal Card */}
-            <ScrollReveal>
-              <div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-white to-white p-8 h-full dark:border-indigo-900/60 dark:from-indigo-950/40 dark:via-slate-900 dark:to-slate-900">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 text-xs font-semibold text-white">
-                  <Smartphone className="w-3.5 h-3.5" /> {t('land.citizenBadge')}
-                </span>
-                <h3 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
-                  {t('land.citizenTitle')}
-                </h3>
-                <ul className="mt-5 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
-                  {[
-                    t('land.citizenPt1'),
-                    t('land.citizenPt2'),
-                    t('land.citizenPt3'),
-                    t('land.citizenPt4'),
-                    t('land.citizenPt5'),
-                  ].map((pt) => (
-                    <li key={pt} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-7">
+            <ScrollReveal className="h-full">
+              <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    <Smartphone className="w-3.5 h-3.5" /> {t('land.citizenBadge')}
+                  </span>
+                  <h3 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
+                    {t('land.citizenTitle')}
+                  </h3>
+                  <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                    {[
+                      t('land.citizenPt1'),
+                      t('land.citizenPt2'),
+                      t('land.citizenPt3'),
+                      t('land.citizenPt4'),
+                      t('land.citizenPt5'),
+                    ].map((pt) => (
+                      <li key={pt} className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
                   <Link to="/register">
-                    <Button>
-                      {t('auth.createCitizenAccount')} <ArrowRight className="w-4 h-4" />
+                    <Button size="sm">
+                      {t('auth.createCitizenAccount')} <ArrowRight className="w-3.5 h-3.5" />
                     </Button>
                   </Link>
                 </div>
               </div>
             </ScrollReveal>
 
-            {/* Authority Portal Card */}
-            <ScrollReveal delay={0.08}>
-              <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-900 via-[#0F2547] to-slate-900 p-8 h-full text-white">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-semibold text-indigo-100">
-                  <BarChart3 className="w-3.5 h-3.5" /> {t('land.authorityBadge')}
-                </span>
-                <h3 className="mt-4 text-2xl font-bold">
-                  {t('land.authorityTitle')}
-                </h3>
-                <ul className="mt-5 space-y-2.5 text-sm text-slate-200">
-                  {[
-                    t('land.authorityPt1'),
-                    t('land.authorityPt2'),
-                    t('land.authorityPt3'),
-                    t('land.authorityPt4'),
-                    t('land.authorityPt5'),
-                  ].map((pt) => (
-                    <li key={pt} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-7">
+            {/* Municipal Authority Portal Card */}
+            <ScrollReveal delay={0.06} className="h-full">
+              <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <BarChart3 className="w-3.5 h-3.5" /> {t('land.authorityBadge')}
+                  </span>
+                  <h3 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
+                    {t('land.authorityTitle')}
+                  </h3>
+                  <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                    {[
+                      t('land.authorityPt1'),
+                      t('land.authorityPt2'),
+                      t('land.authorityPt3'),
+                      t('land.authorityPt4'),
+                      t('land.authorityPt5'),
+                    ].map((pt) => (
+                      <li key={pt} className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
                   <Link to="/login">
-                    <Button variant="outline" className="bg-white text-slate-900 hover:bg-indigo-50 border-white">
-                      {t('land.exploreDemos')} <ArrowRight className="w-4 h-4" />
+                    <Button size="sm" variant="secondary">
+                      {t('common.signIn')} <ArrowRight className="w-3.5 h-3.5" />
                     </Button>
                   </Link>
                 </div>
@@ -409,15 +420,17 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Demo Impact Statistics */}
-      <section id="impact" className="py-20">
+      {/* Platform Impact Statistics — restrained neutral panel */}
+      <section id="impact" className="py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl border border-indigo-200/80 bg-indigo-600 px-6 py-12 sm:px-12 text-white shadow-xl shadow-indigo-600/20">
-            <div className="text-center mb-10">
-              <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-100">
+          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 sm:px-10 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-center mb-8">
+              <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                 {t('land.impactBadge')}
               </span>
-              <h2 className="mt-3 text-3xl font-bold">{t('land.impactTitle')}</h2>
+              <h2 className="mt-2.5 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                {t('land.impactTitle')}
+              </h2>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center">
               {[
@@ -427,18 +440,18 @@ export const LandingPage: React.FC = () => {
                 { label: t('land.impactSla'), value: 94.2, decimals: 1, suffix: '%' },
               ].map((stat) => (
                 <div key={stat.label}>
-                  <p className="text-3xl sm:text-4xl font-extrabold tabular-nums">
+                  <p className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tabular-nums">
                     <OdometerCounter
                       value={stat.value}
                       decimals={stat.decimals || 0}
                       suffix={stat.suffix}
                     />
                   </p>
-                  <p className="mt-1.5 text-xs sm:text-sm text-indigo-100">{stat.label}</p>
+                  <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">{stat.label}</p>
                 </div>
               ))}
             </div>
-            <p className="mt-8 text-center text-[11px] text-indigo-200">
+            <p className="mt-7 text-center text-[11px] text-slate-400">
               {t('land.impactDisclaimer')}
             </p>
           </div>

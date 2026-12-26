@@ -23,6 +23,7 @@ import {
   withdrawComplaint,
 } from '@/services/dataStore';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/common/Badges';
+import { SafeImage } from '@/components/common/SafeImage';
 import { AccessibleModal } from '@/components/common/AccessibleModal';
 import { EmptyState } from '@/components/common/Controls';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
@@ -201,13 +202,13 @@ export const MyComplaintsPage: React.FC = () => {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96, height: 0 }}
-                  className="rounded-2xl border border-slate-200 bg-white overflow-hidden cp-card hover:border-indigo-200 transition-colors dark:border-slate-800 dark:bg-slate-900"
+                  className="rounded-2xl border border-slate-200 bg-white overflow-hidden cp-card hover:border-[#5145F5]/40 transition-colors dark:border-[#1E2B4A] dark:bg-[#111A30] dark:hover:border-[#5145F5]/50"
                 >
-                  <div className="flex gap-3.5 p-4">
-                    <img
+                  <div className="flex gap-4 p-4">
+                    <SafeImage
                       src={c.image_url}
                       alt={c.title}
-                      className="h-24 w-24 shrink-0 rounded-xl object-cover border border-slate-200 dark:border-slate-700"
+                      className="h-24 w-28 shrink-0 rounded-xl object-cover border border-slate-200 dark:border-[#1E2B4A]"
                     />
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">

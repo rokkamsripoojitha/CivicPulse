@@ -10,6 +10,7 @@ import type {
   Worker,
 } from '@/types/database';
 import { calculatePriority, detectDuplicates, verifyResolutionImages } from './aiEngine';
+import { ESCALATION_NOTE_PREFIX } from '@/lib/sla';
 import {
   clearAllStoredImages,
   deleteStoredImage,
@@ -27,6 +28,13 @@ const listeners = new Set<() => void>();
 
 function notifyListeners() {
   listeners.forEach((fn) => fn());
+}
+
+/** Execute a live Supabase mutation and notify UI subscribers only after success. */
+async function runLiveMutation<T>(fn: () => Promise<T>): Promise<T> {
+  const result = await fn();
+  notifyListeners();
+  return result;
 }
 
 export function subscribeDB(listener: () => void): () => void {
@@ -385,7 +393,7 @@ export async function createComplaint(
 ): Promise<Complaint> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    return liveRepo.createComplaint(actor, input);
+    return runLiveMutation(() => liveRepo.createComplaint(actor, input));
   }
 
   // Offload large uploaded photo into IndexedDB BEFORE saving JSON metadata
@@ -532,7 +540,7 @@ export async function createComplaint(
 export async function withdrawComplaint(actor: Profile, complaintId: string): Promise<Complaint> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.withdrawComplaint(actor, complaintId);
+    await runLiveMutation(() => liveRepo.withdrawComplaint(actor, complaintId));
     return {} as Complaint;
   }
   return mutateDb((draft) => {
@@ -568,7 +576,7 @@ export async function restoreWithdrawnComplaint(
 ): Promise<Complaint> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.restoreComplaint(actor, complaintId);
+    await runLiveMutation(() => liveRepo.restoreComplaint(actor, complaintId));
     return {} as Complaint;
   }
   return mutateDb((draft) => {
@@ -601,7 +609,7 @@ export async function updateCitizenComplaintDetails(
 ): Promise<Complaint> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.editComplaint(actor, complaintId, patch);
+    await runLiveMutation(() => liveRepo.editComplaint(actor, complaintId, patch));
     return {} as Complaint;
   }
   return mutateDb((draft) => {
@@ -666,7 +674,7 @@ export async function toggleCommunityConfirmation(
 ): Promise<{ confirmed: boolean; count: number }> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    return liveRepo.toggleConfirmation(actor, complaintId, note);
+    return runLiveMutation(() => liveRepo.toggleConfirmation(actor, complaintId, note));
   }
   return mutateDb((draft) => {
     const c = draft.complaints.find((i) => i.id === complaintId);
@@ -843,7 +851,7 @@ export async function assignComplaint(
 ): Promise<Complaint> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.assignComplaint(actor, complaintId, payload);
+    await runLiveMutation(() => liveRepo.assignComplaint(actor, complaintId, payload));
     return {} as Complaint;
   }
   return mutateDb((draft) => {
@@ -862,7 +870,7 @@ export async function bulkAssignComplaints(
 ): Promise<{ updated: number }> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    return liveRepo.bulkAssignComplaints(actor, complaintIds, payload);
+    return runLiveMutation(() => liveRepo.bulkAssignComplaints(actor, complaintIds, payload));
   }
   return mutateDb((draft) => {
     requireAuthority(actor);
@@ -889,7 +897,7 @@ export async function updateComplaintStatus(
 ): Promise<Complaint> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.updateStatus(actor, complaintId, status, note);
+    await runLiveMutation(() => liveRepo.updateStatus(actor, complaintId, status, note));
     return {} as Complaint;
   }
   return mutateDb((draft) => {
@@ -954,6 +962,17 @@ export async function bulkUpdateComplaintStatus(
   status: ComplaintStatus,
   note: string
 ): Promise<{ updated: number }> {
+  const liveRepo = getLiveDataRepository();
+  if (liveRepo) {
+    requireAuthority(actor);
+    const uniqueIds = Array.from(new Set(complaintIds));
+    await runLiveMutation(async () => {
+      for (const id of uniqueIds) {
+        await liveRepo.updateStatus(actor, id, status, note);
+      }
+    });
+    return { updated: uniqueIds.length };
+  }
   return mutateDb((draft) => {
     requireAuthority(actor);
     const uniqueIds = Array.from(new Set(complaintIds));
@@ -1001,7 +1020,7 @@ export async function overridePriority(
   }
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.overridePriority(actor, complaintId, newScore, reason);
+    await runLiveMutation(() => liveRepo.overridePriority(actor, complaintId, newScore, reason));
     return {} as Complaint;
   }
   return mutateDb((draft) => {
@@ -1041,6 +1060,95 @@ export async function overridePriority(
   });
 }
 
+export async function escalateComplaint(
+  actor: Profile,
+  complaintId: string,
+  reason: string
+): Promise<Complaint> {
+  const cleanReason = reason.trim();
+  if (cleanReason.length < 5) {
+    throw new Error('An escalation reason (at least 5 characters) is required.');
+  }
+  const liveRepo = getLiveDataRepository();
+  if (liveRepo) {
+    await runLiveMutation(() => liveRepo.escalateComplaint(actor, complaintId, cleanReason));
+    return {} as Complaint;
+  }
+  return mutateDb((draft) => {
+    const c = draft.complaints.find((i) => i.id === complaintId);
+    if (!c) throw new Error('Complaint not found.');
+    requireDepartmentScope(actor, c.department_id);
+    if (['resolved', 'withdrawn', 'rejected'].includes(c.status)) {
+      throw new Error('Closed complaints cannot be escalated.');
+    }
+
+    const now = new Date().toISOString();
+    const prevScore = c.priority_score;
+    const nextScore = Math.min(100, Math.max(prevScore, 80));
+    if (nextScore > prevScore) {
+      c.priority_score = nextScore;
+      c.priority_level = 'critical';
+      c.priority_override_reason = `Elevated via SLA escalation: ${cleanReason}`;
+      c.priority_overridden_by = actor.full_name;
+    }
+    c.updated_at = now;
+
+    draft.statusHistory.push({
+      id: `hst-${generateId().slice(0, 8)}`,
+      complaint_id: c.id,
+      status: c.status,
+      note: `${ESCALATION_NOTE_PREFIX} Escalated by ${actor.full_name} (${actor.role.replace('_', ' ')}): ${cleanReason}`,
+      changed_by: actor.id,
+      changed_by_name: actor.full_name,
+      changed_by_role: actor.role,
+      created_at: now,
+    });
+
+    // Notify admins, relevant department managers, and assigned worker
+    draft.users
+      .filter(
+        (u) =>
+          u.profile.id !== actor.id &&
+          (u.profile.role === 'admin' ||
+            (u.profile.role === 'department_manager' &&
+              u.profile.department_id === c.department_id))
+      )
+      .forEach((auth) => {
+        pushNotification(
+          draft,
+          auth.profile.id,
+          `SLA Escalation: ${c.complaint_number}`,
+          `${actor.full_name} escalated ${c.title}: ${cleanReason}`,
+          'alert',
+          c.id
+        );
+      });
+    if (c.assigned_worker_id) {
+      const w = draft.workers.find((x) => x.id === c.assigned_worker_id);
+      if (w?.profile_id && w.profile_id !== actor.id) {
+        pushNotification(
+          draft,
+          w.profile_id,
+          `Task Escalated: ${c.complaint_number}`,
+          `Priority elevated due to SLA delay: ${cleanReason}`,
+          'alert',
+          c.id
+        );
+      }
+    }
+
+    pushAudit(
+      draft,
+      actor,
+      'ESCALATE_COMPLAINT',
+      'complaint',
+      c.id,
+      `${c.complaint_number} escalated (${prevScore} -> ${c.priority_score}): ${cleanReason}`
+    );
+    return c;
+  });
+}
+
 export async function submitResolutionEvidence(
   actor: Profile,
   complaintId: string,
@@ -1049,8 +1157,7 @@ export async function submitResolutionEvidence(
 ) {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.submitEvidence(actor, complaintId, afterImageUrl, workerNotes);
-    return { id: 'live-pending' } as any;
+    return runLiveMutation(() => liveRepo.submitEvidence(actor, complaintId, afterImageUrl, workerNotes));
   }
 
   if (actor.role !== 'worker' && actor.role !== 'admin' && actor.role !== 'department_manager') {
@@ -1060,6 +1167,9 @@ export async function submitResolutionEvidence(
   const currentDb = await getDb();
   const target = currentDb.complaints.find((i) => i.id === complaintId);
   if (!target) throw new Error('Complaint not found.');
+  if (['resolution_submitted', 'verified', 'resolved', 'withdrawn', 'rejected'].includes(target.status)) {
+    throw new Error('Repair evidence cannot be submitted for this complaint in its current status.');
+  }
 
   if (actor.role === 'worker') {
     const myWorker = currentDb.workers.find((w) => w.profile_id === actor.id);
@@ -1166,7 +1276,7 @@ export async function reviewResolutionEvidence(
 ) {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.reviewEvidence(actor, evidenceId, decision, comments);
+    await runLiveMutation(() => liveRepo.reviewEvidence(actor, evidenceId, decision, comments));
     return {} as any;
   }
   return mutateDb((draft) => {
@@ -1280,7 +1390,7 @@ export async function submitCitizenFeedback(
 ) {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.submitFeedback(actor, complaintId, payload);
+    await runLiveMutation(() => liveRepo.submitFeedback(actor, complaintId, payload));
     return {} as any;
   }
   const storedEvidenceRef = payload.evidenceImageUrl
@@ -1385,7 +1495,7 @@ export async function addComplaintComment(
 ) {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.addComment(actor, complaintId, content, isInternal);
+    await runLiveMutation(() => liveRepo.addComment(actor, complaintId, content, isInternal));
     return {} as any;
   }
   return mutateDb((draft) => {
@@ -1413,7 +1523,7 @@ export async function addComplaintComment(
 export async function markNotificationRead(userId: string, notificationId?: string) {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.markNotificationRead(userId, notificationId);
+    await runLiveMutation(() => liveRepo.markNotificationRead(userId, notificationId));
     return;
   }
   return mutateDb((draft) => {
@@ -1431,7 +1541,7 @@ export async function addWorker(
 ): Promise<Worker> {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.addWorker(actor, payload);
+    await runLiveMutation(() => liveRepo.addWorker(actor, payload));
     return {} as Worker;
   }
   return mutateDb((draft) => {
@@ -1468,7 +1578,7 @@ export async function updateWorkerStatus(
 ) {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.updateWorkerStatus(actor, workerId, status);
+    await runLiveMutation(() => liveRepo.updateWorkerStatus(actor, workerId, status));
     return {} as Worker;
   }
   return mutateDb((draft) => {
@@ -1491,7 +1601,7 @@ export async function updateWorkerStatus(
 export async function dismissDuplicateFlag(actor: Profile, complaintId: string) {
   const liveRepo = getLiveDataRepository();
   if (liveRepo) {
-    await liveRepo.dismissDuplicateFlag(actor, complaintId);
+    await runLiveMutation(() => liveRepo.dismissDuplicateFlag(actor, complaintId));
     return;
   }
   return mutateDb((draft) => {

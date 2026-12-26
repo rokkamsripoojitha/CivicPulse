@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Map,
+  MapPin,
   Menu,
   Scale,
   Search,
@@ -54,6 +55,7 @@ export const AuthorityLayout: React.FC = () => {
     { to: '/authority/workers', label: t('nav.workerRoster'), icon: HardHat },
     { to: '/authority/verification', label: t('nav.resolutionVerify'), icon: CheckSquare, badge: pendingVerifyCount || undefined, badgeColor: 'red' as const },
     { to: '/authority/analytics', label: t('nav.analyticsReports'), icon: BarChart3 },
+    { to: '/authority/wards', label: t('nav.wardIntelligence'), icon: MapPin },
     { to: '/authority/accountability', label: t('nav.publicAccountability'), icon: Scale },
     ...(user?.role === 'admin'
       ? [{ to: '/authority/settings', label: t('nav.settingsAudit'), icon: Settings }]
@@ -68,7 +70,7 @@ export const AuthorityLayout: React.FC = () => {
   const renderSidebarContent = () => (
     <div className="flex h-full flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 dark:border-[#1E2B4A]">
           <div>
             <BrandLogo />
             <p className="mt-0.5 pl-[44px] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -96,8 +98,8 @@ export const AuthorityLayout: React.FC = () => {
                 cn(
                   'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-medium transition-all',
                   isActive
-                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                    ? 'bg-[#5145F5] text-white shadow-sm shadow-[#5145F5]/25'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-[#A1AFC5] dark:hover:bg-[#1A2644] dark:hover:text-white'
                 )
               }
             >
@@ -130,8 +132,8 @@ export const AuthorityLayout: React.FC = () => {
         </nav>
       </div>
 
-      <div className="border-t border-slate-100 p-3 dark:border-slate-800 space-y-2">
-        <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/70">
+      <div className="border-t border-slate-100 p-3 dark:border-[#1E2B4A] space-y-2">
+        <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-[#0B1228]">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F2547] text-xs font-bold text-white dark:bg-indigo-600">
             {getInitials(user?.full_name || 'A')}
           </span>
@@ -159,17 +161,17 @@ export const AuthorityLayout: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-slate-950">
-      {/* Desktop Fixed Sidebar (inspired by Authority mockup #2) */}
-      <aside className="hidden lg:block w-62 shrink-0 border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 sticky top-0 h-screen overflow-y-auto">
+    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#080D20]">
+      {/* Desktop Fixed Sidebar */}
+      <aside className="hidden lg:block w-62 shrink-0 border-r border-slate-200 bg-white dark:border-[#1E2B4A] dark:bg-[#111A30] sticky top-0 h-screen overflow-y-auto">
         {renderSidebarContent()}
       </aside>
 
       {/* Mobile Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-950/50" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative z-10 h-full w-68 bg-white shadow-2xl dark:bg-slate-900">
+          <div className="absolute inset-0 bg-[#080D20]/65 backdrop-blur-xs" onClick={() => setSidebarOpen(false)} />
+          <aside className="relative z-10 h-full w-68 bg-white shadow-2xl dark:bg-[#111A30]">
             {renderSidebarContent()}
           </aside>
         </div>
@@ -177,7 +179,7 @@ export const AuthorityLayout: React.FC = () => {
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 lg:px-6 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 lg:px-6 backdrop-blur dark:border-[#1E2B4A] dark:bg-[#111A30]/95">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               type="button"

@@ -15,7 +15,7 @@ import { Download, BarChart3 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useTheme } from '@/contexts/ThemeContext';
+import { useChartTheme } from '@/components/charts/chartTheme';
 import { scopeComplaintsForAuthority } from '@/services/dataStore';
 import { CATEGORIES, HYDERABAD_LOCALITIES } from '@/lib/constants';
 import { exportToCsv } from '@/lib/utils';
@@ -23,7 +23,7 @@ import { Button, Card } from '@/components/ui/primitives';
 
 export const AnalyticsReportsPage: React.FC = () => {
   const { user } = useAuth();
-  const { theme } = useTheme();
+  const { gridStroke, tickColor, tooltipStyle } = useChartTheme();
   const { t, categoryLabel } = useLanguage();
   const { complaints: allComplaints, departments: allDepartments, feedback } = useData();
 
@@ -38,13 +38,6 @@ export const AnalyticsReportsPage: React.FC = () => {
         : allDepartments,
     [user, allDepartments]
   );
-
-  const gridStroke = theme === 'dark' ? '#1e293b' : '#e2e8f0';
-  const tickColor = theme === 'dark' ? '#94a3b8' : '#64748b';
-  const tooltipStyle =
-    theme === 'dark'
-      ? { backgroundColor: '#0f172a', borderColor: '#334155', color: '#f1f5f9', borderRadius: 12, fontSize: 12 }
-      : { backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a', borderRadius: 12, fontSize: 12 };
 
   const byLocality = useMemo(
     () =>

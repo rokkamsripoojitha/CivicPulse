@@ -4,17 +4,19 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { scopeComplaintsForAuthority } from '@/services/dataStore';
+import { computeComplaintSla, isWithinDateRange } from '@/lib/sla';
 import { CATEGORIES, HYDERABAD_LOCALITIES, SEVERITY_META } from '@/lib/constants';
-import { InteractiveMap } from '@/components/map/InteractiveMap';
+import { InteractiveMap, SeverityMapLegend } from '@/components/map/InteractiveMap';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
-import { PriorityBadge, SeverityBadge, StatusBadge } from '@/components/common/Badges';
+import { PriorityBadge, SeverityBadge, SlaBadge, StatusBadge } from '@/components/common/Badges';
 import { Button, Card, Input, Select } from '@/components/ui/primitives';
 import type { Complaint, IssueCategory, IssueSeverity } from '@/types/database';
 
 export const LiveIssueMapPage: React.FC = () => {
   const { user } = useAuth();
-  const { complaints: allComplaints, departments: allDepartments } = useData();
+  const { complaints: allComplaints, departments: allDepartments, statusHistory } = useData();
   const { t, categoryLabel, severityLabel } = useLanguage();
+  const deptMap = useMemo(() => new Map(allDepartments.map((d) => [d.id, d])), [allDepartments]);
   const complaints = useMemo(
     () => (user ? scopeComplaintsForAuthority(user, allComplaints) : []),
     [user, allComplaints]
@@ -31,6 +33,8 @@ export const LiveIssueMapPage: React.FC = () => {
   const [severity, setSeverity] = useState<'all' | IssueSeverity>('all');
   const [departmentId, setDepartmentId] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'resolved'>('open');
+  const [dateRange, setDateRange] = useState<'all' | '7d' | '30d' | '90d'>('all');
+  const [slaFilter, setSlaFilter] = useState<'all' | 'overdue' | 'at_risk' | 'escalated'>('all');
   const [search, setSearch] = useState('');
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [showClusters, setShowClusters] = useState(true);
@@ -46,6 +50,17 @@ export const LiveIssueMapPage: React.FC = () => {
       if (departmentId !== 'all' && c.department_id !== departmentId) return false;
       if (statusFilter === 'open' && c.status === 'resolved') return false;
       if (statusFilter === 'resolved' && c.status !== 'resolved') return false;
+      if (!isWithinDateRange(c.created_at, dateRange)) return false;
+      if (slaFilter !== 'all') {
+        const sla = computeComplaintSla(
+          c,
+          statusHistory,
+          c.department_id ? deptMap.get(c.department_id) : undefined
+        );
+        if (slaFilter === 'overdue' && (!sla.isOverdue || ['resolved', 'withdrawn', 'rejected'].includes(c.status))) return false;
+        if (slaFilter === 'at_risk' && sla.status !== 'at_risk') return false;
+        if (slaFilter === 'escalated' && !sla.isEscalated) return false;
+      }
       if (
         search.trim() &&
         !`${c.title} ${c.complaint_number} ${c.locality} ${c.address}`
@@ -55,7 +70,7 @@ export const LiveIssueMapPage: React.FC = () => {
         return false;
       return true;
     });
-  }, [complaints, locality, category, severity, departmentId, statusFilter, search]);
+  }, [complaints, locality, category, severity, departmentId, statusFilter, dateRange, slaFilter, search, statusHistory, deptMap]);
 
   const mapCenter: [number, number] = useMemo(() => {
     if (locality !== 'all') {
@@ -104,7 +119,7 @@ export const LiveIssueMapPage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <Card className="p-3.5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <Card className="p-3.5 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2.5">
         <div className="relative col-span-2 md:col-span-1">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
@@ -143,6 +158,18 @@ export const LiveIssueMapPage: React.FC = () => {
           <option value="all">{t('map.statusAll')}</option>
           <option value="resolved">{t('map.statusResolved')}</option>
         </Select>
+        <Select className="h-9 text-xs" aria-label={t('sla.filterAria')} value={slaFilter} onChange={(e) => setSlaFilter(e.target.value as any)}>
+          <option value="all">{t('sla.filterAllShort')}</option>
+          <option value="overdue">{t('sla.overdue')}</option>
+          <option value="at_risk">{t('sla.atRisk')}</option>
+          <option value="escalated">{t('sla.escalated')}</option>
+        </Select>
+        <Select className="h-9 text-xs" aria-label={t('date.rangeAria')} value={dateRange} onChange={(e) => setDateRange(e.target.value as any)}>
+          <option value="all">{t('date.all')}</option>
+          <option value="7d">{t('date.7dShort')}</option>
+          <option value="30d">{t('date.30dShort')}</option>
+          <option value="90d">{t('date.90dShort')}</option>
+        </Select>
       </Card>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -158,20 +185,23 @@ export const LiveIssueMapPage: React.FC = () => {
             selectedId={selected?.id}
             onSelectComplaint={setSelected}
           />
-          <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-slate-500 px-1">
-            {colorMode === 'severity'
-              ? (Object.entries(SEVERITY_META) as [IssueSeverity, typeof SEVERITY_META[IssueSeverity]][]).map(([k, v]) => (
-                  <span key={k} className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: v.color }} />
-                    {severityLabel(k)}
-                  </span>
-                ))
-              : CATEGORIES.map((c) => (
+          <div className="mt-2 px-1">
+            {colorMode === 'severity' ? (
+              <SeverityMapLegend showOverdueRing />
+            ) : (
+              <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+                {CATEGORIES.map((c) => (
                   <span key={c.id} className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
                     {categoryLabel(c.id, true)}
                   </span>
                 ))}
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full ring-2 ring-rose-500/70 bg-slate-300 dark:bg-slate-600" />
+                  {t('sla.overdueRingLegend')}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -182,27 +212,35 @@ export const LiveIssueMapPage: React.FC = () => {
             </h2>
           </div>
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-            {filtered.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelected(c)}
-                className="w-full p-3.5 text-left hover:bg-indigo-50/40 dark:hover:bg-slate-800/60 cursor-pointer space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold text-indigo-600">{c.complaint_number}</span>
-                  <PriorityBadge score={c.priority_score} level={c.priority_level} />
-                </div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">{c.title}</p>
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <MapPin className="w-3 h-3" /> {c.locality}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <SeverityBadge severity={c.severity} />
-                  <StatusBadge status={c.status} />
-                </div>
-              </button>
-            ))}
+            {filtered.map((c) => {
+              const sla = computeComplaintSla(
+                c,
+                statusHistory,
+                c.department_id ? deptMap.get(c.department_id) : undefined
+              );
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelected(c)}
+                  className="w-full p-3.5 text-left hover:bg-indigo-50/40 dark:hover:bg-slate-800/60 cursor-pointer space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-bold text-indigo-600">{c.complaint_number}</span>
+                    <PriorityBadge score={c.priority_score} level={c.priority_level} />
+                  </div>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">{c.title}</p>
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <MapPin className="w-3 h-3" /> {c.locality}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <SlaBadge status={sla.status} countdownLabel={sla.countdownLabel} />
+                    <SeverityBadge severity={c.severity} />
+                    <StatusBadge status={c.status} />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </Card>
       </div>

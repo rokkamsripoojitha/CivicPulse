@@ -13,13 +13,16 @@ import {
 import { CATEGORIES, SEVERITY_META, STATUS_META } from '@/lib/constants';
 import { exportToCsv, formatDate } from '@/lib/utils';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
-import { CategoryBadge, PriorityBadge, SeverityBadge, StatusBadge } from '@/components/common/Badges';
+import { CategoryBadge, PriorityBadge, SeverityBadge, SlaBadge, StatusBadge } from '@/components/common/Badges';
+import { SafeImage } from '@/components/common/SafeImage';
+import { computeComplaintSla } from '@/lib/sla';
 import { Button, Card, Input, Select } from '@/components/ui/primitives';
 import type { Complaint, ComplaintStatus, IssueCategory, IssueSeverity } from '@/types/database';
 
 export const AllComplaintsPage: React.FC = () => {
   const { user } = useAuth();
-  const { complaints: allComplaints, departments } = useData();
+  const { complaints: allComplaints, departments, statusHistory } = useData();
+  const deptMap = useMemo(() => new Map(departments.map((d) => [d.id, d])), [departments]);
   const { t, categoryLabel, severityLabel, statusLabel } = useLanguage();
   const [params, setParams] = useSearchParams();
 
@@ -39,6 +42,9 @@ export const AllComplaintsPage: React.FC = () => {
   const [category, setCategory] = useState<'all' | IssueCategory>('all');
   const [severity, setSeverity] = useState<'all' | IssueSeverity>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | ComplaintStatus>('all');
+  const [slaFilter, setSlaFilter] = useState<'all' | 'on_track' | 'at_risk' | 'overdue' | 'escalated'>(
+    (params.get('sla') as any) || 'all'
+  );
   const [sortBy, setSortBy] = useState<'priority' | 'date' | 'confirmations'>('priority');
   const [page, setPage] = useState(1);
   const pageSize = 8;
@@ -64,6 +70,17 @@ export const AllComplaintsPage: React.FC = () => {
       if (category !== 'all' && c.category !== category) return false;
       if (severity !== 'all' && c.severity !== severity) return false;
       if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (slaFilter !== 'all') {
+        const sla = computeComplaintSla(
+          c,
+          statusHistory,
+          c.department_id ? deptMap.get(c.department_id) : undefined
+        );
+        if (slaFilter === 'overdue' && (!sla.isOverdue || ['resolved', 'withdrawn', 'rejected'].includes(c.status))) return false;
+        if (slaFilter === 'escalated' && !sla.isEscalated) return false;
+        if (slaFilter === 'at_risk' && sla.status !== 'at_risk') return false;
+        if (slaFilter === 'on_track' && sla.status !== 'on_track') return false;
+      }
       if (
         query.trim() &&
         !`${c.complaint_number} ${c.title} ${c.locality} ${c.description}`
@@ -78,7 +95,7 @@ export const AllComplaintsPage: React.FC = () => {
       if (sortBy === 'confirmations') return b.confirmation_count - a.confirmation_count;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [complaints, query, category, severity, statusFilter, sortBy]);
+  }, [complaints, query, category, severity, statusFilter, slaFilter, sortBy, statusHistory, deptMap]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -153,7 +170,7 @@ export const AllComplaintsPage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <Card className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+      <Card className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
@@ -178,6 +195,18 @@ export const AllComplaintsPage: React.FC = () => {
           {(Object.keys(STATUS_META) as ComplaintStatus[]).map((st) => (
             <option key={st} value={st}>{statusLabel(st)}</option>
           ))}
+        </Select>
+        <Select
+          className="h-9 text-xs"
+          aria-label={t('sla.filterAria')}
+          value={slaFilter}
+          onChange={(e) => { setSlaFilter(e.target.value as any); setPage(1); }}
+        >
+          <option value="all">{t('sla.filterAll')}</option>
+          <option value="overdue">{t('sla.filterOverdue')}</option>
+          <option value="escalated">{t('sla.filterEscalated')}</option>
+          <option value="at_risk">{t('sla.filterAtRisk')}</option>
+          <option value="on_track">{t('sla.filterOnTrack')}</option>
         </Select>
         <Select className="h-9 text-xs" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>
           <option value="priority">Sort: AI Priority Score</option>
@@ -231,6 +260,7 @@ export const AllComplaintsPage: React.FC = () => {
                 </th>
                 <th className="p-3 text-center">Confirms</th>
                 <th className="p-3">Department</th>
+                <th className="p-3">{t('sla.colHeader')}</th>
                 <th className="p-3">Status</th>
                 <th className="p-3 text-right">Action</th>
               </tr>
@@ -238,6 +268,7 @@ export const AllComplaintsPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {paginated.map((c) => {
                 const dept = departments.find((d) => d.id === c.department_id);
+                const sla = computeComplaintSla(c, statusHistory, dept);
                 return (
                   <tr
                     key={c.id}
@@ -253,9 +284,10 @@ export const AllComplaintsPage: React.FC = () => {
                     </td>
                     <td className="p-3 max-w-[260px]">
                       <div className="flex items-center gap-2.5">
-                        <img
+                        <SafeImage
                           src={c.image_url}
                           alt={c.title}
+                          compactFallback
                           className="h-9 w-11 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700"
                         />
                         <div className="min-w-0">
@@ -286,6 +318,7 @@ export const AllComplaintsPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="p-3 text-slate-600 dark:text-slate-300">{dept?.code || '—'}</td>
+                    <td className="p-3"><SlaBadge status={sla.status} countdownLabel={sla.countdownLabel} compact /></td>
                     <td className="p-3"><StatusBadge status={c.status} /></td>
                     <td className="p-3 text-right">
                       <Button size="sm" variant="ghost" onClick={() => setSelected(c)}>
@@ -302,20 +335,36 @@ export const AllComplaintsPage: React.FC = () => {
 
       {/* Mobile Cards */}
       <div className="md:hidden space-y-3">
-        {paginated.map((c) => (
-          <Card key={c.id} className="p-3.5 space-y-2" onClick={() => setSelected(c)}>
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-indigo-600">{c.complaint_number}</span>
-              <PriorityBadge score={c.priority_score} level={c.priority_level} />
-            </div>
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">{c.title}</p>
-            <div className="flex flex-wrap gap-1.5">
-              <CategoryBadge category={c.category} compact />
-              <SeverityBadge severity={c.severity} />
-              <StatusBadge status={c.status} />
-            </div>
-          </Card>
-        ))}
+        {paginated.map((c) => {
+          const dept = departments.find((d) => d.id === c.department_id);
+          const sla = computeComplaintSla(c, statusHistory, dept);
+          return (
+            <Card key={c.id} className="p-3.5 space-y-2.5 cp-card-hover cursor-pointer" onClick={() => setSelected(c)}>
+              <div className="flex gap-3">
+                <SafeImage
+                  src={c.image_url}
+                  alt={c.title}
+                  compactFallback
+                  className="h-16 w-20 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-[#1E2B4A]"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-[#5145F5] dark:text-[#818CF8]">{c.complaint_number}</span>
+                    <PriorityBadge score={c.priority_score} level={c.priority_level} />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">{c.title}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-[#A1AFC5]">{c.locality} · {formatDate(c.created_at)}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <CategoryBadge category={c.category} compact />
+                <SeverityBadge severity={c.severity} />
+                <SlaBadge status={sla.status} countdownLabel={sla.countdownLabel} compact />
+                <StatusBadge status={c.status} />
+              </div>
+            </Card>
+          );
+        })}
       </div>
 
       {/* Pagination */}

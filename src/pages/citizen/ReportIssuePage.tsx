@@ -18,6 +18,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { isDemoModeActive } from '@/lib/supabase';
 import {
   APP_CONFIG,
   CATEGORIES,
@@ -304,16 +305,27 @@ export const ReportIssuePage: React.FC = () => {
 
             {!imageUrl ? (
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => fileRef.current?.click()}
-                className="group flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center hover:border-indigo-400 hover:bg-indigo-50/30 transition-all cursor-pointer dark:border-slate-700 dark:bg-slate-800/40"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileRef.current?.click();
+                  }
+                }}
+                aria-label="Upload issue photograph"
+                className="group flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center hover:border-indigo-500 hover:bg-indigo-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-900/70 dark:hover:border-indigo-400 dark:hover:bg-slate-800/80"
               >
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 group-hover:scale-105 transition-transform dark:bg-indigo-950 dark:text-indigo-400">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 group-hover:scale-105 transition-transform dark:bg-indigo-950/80 dark:text-indigo-300">
                   <Upload className="w-6 h-6" />
                 </div>
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Click to upload issue photograph
                 </p>
-                <p className="mt-1 text-xs text-slate-500">or use your device camera below</p>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  JPG, PNG, or WebP up to 5 MB · or use your device camera
+                </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                   <Button type="button" size="sm" variant="outline" onClick={() => cameraRef.current?.click()}>
                     <Camera className="w-3.5 h-3.5" /> Open Camera
@@ -321,7 +333,7 @@ export const ReportIssuePage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
+              <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-900">
                 <img
                   src={imageUrl}
                   alt="Uploaded civic issue preview"
@@ -329,10 +341,10 @@ export const ReportIssuePage: React.FC = () => {
                 />
                 {/* Animated AI Scan Overlay */}
                 {analyzing && (
-                  <div className="absolute inset-0 bg-indigo-950/45 backdrop-blur-[1px] flex flex-col items-center justify-center text-white overflow-hidden">
+                  <div className="absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center text-white overflow-hidden">
                     <div className="absolute inset-x-0 h-1 bg-indigo-400 shadow-[0_0_20px_4px_rgba(99,102,241,0.9)] ai-scan-line" />
                     <Sparkles className="w-7 h-7 text-indigo-200 animate-pulse mb-2" />
-                    <p className="text-sm font-semibold">Analyzing image & report cues...</p>
+                    <p className="text-sm font-semibold">Analyzing image &amp; report cues...</p>
                   </div>
                 )}
                 <div className="absolute top-3 right-3 flex gap-2">
@@ -344,30 +356,44 @@ export const ReportIssuePage: React.FC = () => {
                   >
                     Replace
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setImageUrl('');
+                      setAiResult(null);
+                    }}
+                    className="bg-white/95 dark:bg-slate-900/95"
+                  >
+                    Remove
+                  </Button>
                 </div>
               </div>
             )}
 
             {errors.image && <p className="text-xs text-red-600">{errors.image}</p>}
 
-            {/* Quick demo sample photos for instant testing */}
-            <div className="pt-1">
-              <p className="text-[11px] font-medium text-slate-500 mb-2">
-                Or test instantly with a sample demo photo:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {SAMPLE_PHOTOS.map((sp) => (
-                  <button
-                    key={sp.label}
-                    type="button"
-                    onClick={() => useSamplePhoto(sp)}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                  >
-                    {sp.label}
-                  </button>
-                ))}
+            {/* Quick demo sample photos for instant testing (Demo Mode only) */}
+            {isDemoModeActive && (
+              <div className="pt-1">
+                <p className="text-[11px] font-medium text-slate-500 mb-2">
+                  Or test instantly with a sample demo photo:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {SAMPLE_PHOTOS.map((sp) => (
+                    <button
+                      key={sp.label}
+                      type="button"
+                      onClick={() => useSamplePhoto(sp)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      {sp.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </Card>
 
           {/* Animated AI Analysis Result (Skeleton Handoff -> Rich Result) */}
@@ -551,8 +577,9 @@ export const ReportIssuePage: React.FC = () => {
                 variant="outline"
                 loading={gpsLoading}
                 onClick={handleGps}
+                className="shrink-0 whitespace-nowrap"
               >
-                <LocateFixed className="w-3.5 h-3.5" /> {t('report.useGps')}
+                <LocateFixed className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> {t('report.useGps')}
               </Button>
             </div>
 

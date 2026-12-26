@@ -9,6 +9,7 @@ import {
   FileText,
   MapPin,
   Plus,
+  Scale,
   Search,
   Sparkles,
   ThumbsUp,
@@ -20,7 +21,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { CATEGORIES, CATEGORY_MAP } from '@/lib/constants';
 import { DemoBanner } from '@/components/common/Controls';
 import { CategoryIcon, SeverityBadge, StatusBadge } from '@/components/common/Badges';
-import { InteractiveMap } from '@/components/map/InteractiveMap';
+import { SafeImage } from '@/components/common/SafeImage';
+import { InteractiveMap, SeverityMapLegend } from '@/components/map/InteractiveMap';
 import { ComplaintDetailDrawer } from '@/components/complaints/ComplaintDetailDrawer';
 import { OdometerCounter, SpotlightCard } from '@/components/motion/MotionPrimitives';
 import { Button, Card } from '@/components/ui/primitives';
@@ -105,43 +107,39 @@ export const CitizenDashboard: React.FC = () => {
             value: myComplaints.length,
             icon: FileText,
             tint: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
-            border: 'border-indigo-100 dark:border-indigo-900/50',
           },
           {
             label: t('citizen.inProgress'),
             value: inProgressCount,
             icon: Clock,
-            tint: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
-            border: 'border-amber-100 dark:border-amber-900/50',
+            tint: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
           },
           {
             label: t('resolved'),
             value: resolvedCount,
             icon: CheckCircle2,
-            tint: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
-            border: 'border-emerald-100 dark:border-emerald-900/50',
+            tint: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
           },
           {
             label: t('dash.issuesConfirmed'),
             value: myConfirmCount,
             icon: ThumbsUp,
-            tint: 'bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400',
-            border: 'border-sky-100 dark:border-sky-900/50',
+            tint: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
           },
         ].map((kpi) => (
           <motion.div key={kpi.label} variants={staggerItem}>
-            <SpotlightCard className={cn('p-4 border', kpi.border)}>
+            <SpotlightCard className="p-4 sm:p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     {kpi.label}
                   </p>
-                  <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                  <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums">
                     <OdometerCounter value={kpi.value} />
                   </p>
                 </div>
-                <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', kpi.tint)}>
-                  <kpi.icon className="w-5 h-5" />
+                <span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', kpi.tint)}>
+                  <kpi.icon className="w-4 h-4" />
                 </span>
               </div>
             </SpotlightCard>
@@ -195,10 +193,12 @@ export const CitizenDashboard: React.FC = () => {
           <InteractiveMap
             complaints={filteredMapIssues}
             height="390px"
-            showClusters={false}
+            showClusters={true}
+            colorMode="severity"
             selectedId={selected?.id}
             onSelectComplaint={(c) => setSelected(c)}
           />
+          <SeverityMapLegend className="pt-1 px-1" />
         </Card>
 
         {/* Right Service Requests Panel */}
@@ -292,9 +292,10 @@ export const CitizenDashboard: React.FC = () => {
                   onClick={() => setSelected(c)}
                   className="flex items-center gap-3.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3 hover:border-indigo-200 hover:bg-indigo-50/30 transition-all cursor-pointer dark:border-slate-800 dark:bg-slate-800/40 dark:hover:border-indigo-800"
                 >
-                  <img
+                  <SafeImage
                     src={c.image_url}
                     alt={c.title}
+                    compactFallback
                     className="h-12 w-14 shrink-0 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
                   />
                   <div className="min-w-0 flex-1">
@@ -342,17 +343,38 @@ export const CitizenDashboard: React.FC = () => {
             </div>
           </Card>
 
-          <Card className="p-5 bg-gradient-to-br from-indigo-50/80 to-white dark:from-indigo-950/40 dark:to-slate-900 border-indigo-100 dark:border-indigo-900/60">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5 mb-2.5">
-              <Sparkles className="w-3.5 h-3.5" /> {t('howItWorks')}
+          <Card className="p-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-2.5">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> {t('howItWorks')}
             </h2>
-            <ol className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-              <li><strong>{t('dash.step1Title')}</strong> {t('dash.step1Desc')}</li>
-              <li><strong>{t('dash.step2Title')}</strong> {t('dash.step2Desc')}</li>
-              <li><strong>{t('dash.step3Title')}</strong> {t('dash.step3Desc')}</li>
-              <li><strong>{t('dash.step4Title')}</strong> {t('dash.step4Desc')}</li>
+            <ol className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+              <li><strong className="text-slate-900 dark:text-white">{t('dash.step1Title')}</strong> {t('dash.step1Desc')}</li>
+              <li><strong className="text-slate-900 dark:text-white">{t('dash.step2Title')}</strong> {t('dash.step2Desc')}</li>
+              <li><strong className="text-slate-900 dark:text-white">{t('dash.step3Title')}</strong> {t('dash.step3Desc')}</li>
+              <li><strong className="text-slate-900 dark:text-white">{t('dash.step4Title')}</strong> {t('dash.step4Desc')}</li>
             </ol>
           </Card>
+
+          <Link to="/citizen/accountability" className="block">
+            <Card className="p-4 cp-card-hover">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 shrink-0">
+                    <Scale className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {t('pub.shortcutTitle')}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {t('pub.shortcutDesc')}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </div>
+            </Card>
+          </Link>
         </div>
       </div>
 

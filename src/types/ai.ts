@@ -65,6 +65,11 @@ export interface HotspotCluster {
   category: IssueCategory;
   complaintCount: number;
   unresolvedCount: number;
+  resolvedCount?: number;
+  excludedDuplicateCount?: number;
+  firstReportedAt?: string;
+  latestReportedAt?: string;
+  relatedComplaintIds?: string[];
   avgSeverityScore: number;
   recurrenceRisk: 'low' | 'moderate' | 'high';
   trend: 'rising' | 'stable' | 'declining';

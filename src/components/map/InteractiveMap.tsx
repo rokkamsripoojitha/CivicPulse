@@ -4,13 +4,17 @@ import {
   TileLayer,
   Marker,
   Popup,
+  Tooltip,
   Circle,
   useMap,
   useMapEvents,
 } from 'react-leaflet';
 import L from 'leaflet';
 import { APP_CONFIG, CATEGORY_MAP, SEVERITY_META, STATUS_META } from '@/lib/constants';
-import type { Complaint } from '@/types/database';
+import { computeComplaintSla } from '@/lib/sla';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { SafeImage } from '@/components/common/SafeImage';
+import type { Complaint, IssueSeverity } from '@/types/database';
 import { MapPin, Users, ArrowRight } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 
@@ -50,11 +54,25 @@ const LocationPickerEvents: React.FC<{
   return null;
 };
 
-function createPinIcon(color: string, isCritical: boolean, isSelected: boolean, symbol: string) {
-  const size = isSelected ? 38 : 30;
+function createPinIcon(
+  color: string,
+  severity: Complaint['severity'],
+  isCritical: boolean,
+  isSelected: boolean,
+  symbol: string,
+  isOverdue = false
+) {
+  const size = isSelected ? 40 : severity === 'critical' ? 34 : severity === 'high' ? 32 : 28;
+  // Subtle shape variation so color is not the only visual cue (accessibility)
+  const radius = severity === 'critical' ? '10px' : severity === 'high' ? '9999px' : '9999px';
+  const ring = isSelected
+    ? 'transform:scale(1.14);box-shadow:0 0 0 4px rgba(79,70,229,0.4),0 6px 16px rgba(15,23,42,0.32);'
+    : isOverdue
+      ? 'box-shadow:0 0 0 3px rgba(225,29,72,0.65),0 4px 12px rgba(15,23,42,0.28);'
+      : '';
   return L.divIcon({
     className: 'custom-cp-pin',
-    html: `<div class="cp-marker-pin ${isCritical ? 'cp-critical-pulse' : ''}" style="width:${size}px;height:${size}px;background:${color};${isSelected ? 'transform:scale(1.15);box-shadow:0 0 0 4px rgba(79,70,229,0.35),0 6px 16px rgba(15,23,42,0.3);' : ''}">
+    html: `<div class="cp-marker-pin ${isCritical ? 'cp-critical-pulse' : ''}" style="width:${size}px;height:${size}px;border-radius:${radius};background:${color};${ring}">
       <span style="color:#fff;font-size:${isSelected ? 14 : 12}px;font-weight:700;line-height:1;">${symbol}</span>
     </div>`,
     iconSize: [size, size],
@@ -90,6 +108,45 @@ const pickedIcon = L.divIcon({
   iconAnchor: [15, 15],
 });
 
+/** Shared clean legend communicating severity marker colors and shapes beyond color alone. */
+export const SeverityMapLegend: React.FC<{
+  showOverdueRing?: boolean;
+  className?: string;
+}> = ({ showOverdueRing = false, className }) => {
+  const { t, severityLabel } = useLanguage();
+  return (
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-400',
+        className
+      )}
+    >
+      {(['critical', 'high', 'medium', 'low'] as IssueSeverity[]).map((sv) => (
+        <span key={sv} className="inline-flex items-center gap-1.5">
+          <span
+            className={cn(
+              'h-2.5 w-2.5 shrink-0',
+              sv === 'critical' ? 'rounded-[3px] ring-2 ring-rose-900/30' : 'rounded-full'
+            )}
+            style={{ backgroundColor: SEVERITY_META[sv].color }}
+            aria-hidden="true"
+          />
+          {severityLabel(sv)}
+        </span>
+      ))}
+      {showOverdueRing && (
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="h-2.5 w-2.5 rounded-full bg-slate-300 ring-2 ring-rose-500/70 dark:bg-slate-600"
+            aria-hidden="true"
+          />
+          {t('sla.overdueRingLegend')}
+        </span>
+      )}
+    </div>
+  );
+};
+
 export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   complaints = [],
   center = [APP_CONFIG.defaultLat, APP_CONFIG.defaultLng],
@@ -97,7 +154,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   height = '420px',
   showHeatmap = false,
   showClusters = false,
-  colorMode = 'category',
+  colorMode = 'severity',
   selectedId,
   onSelectComplaint,
   pickerMode = false,
@@ -105,11 +162,31 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onPickLocation,
   className,
 }) => {
+  // Gracefully exclude records missing valid coordinates (never crash Leaflet or invent positions)
+  const { validComplaints, missingCoordCount } = useMemo(() => {
+    const valid: Complaint[] = [];
+    let missing = 0;
+    for (const c of complaints) {
+      if (
+        Number.isFinite(c.latitude) &&
+        Number.isFinite(c.longitude) &&
+        Math.abs(c.latitude) <= 90 &&
+        Math.abs(c.longitude) <= 180 &&
+        !(c.latitude === 0 && c.longitude === 0)
+      ) {
+        valid.push(c);
+      } else {
+        missing += 1;
+      }
+    }
+    return { validComplaints: valid, missingCoordCount: missing };
+  }, [complaints]);
+
   // Simple spatial grid clustering when showClusters is enabled
   const { singles, clusters } = useMemo(() => {
-    if (!showClusters) return { singles: complaints, clusters: [] as { key: string; lat: number; lng: number; items: Complaint[] }[] };
+    if (!showClusters) return { singles: validComplaints, clusters: [] as { key: string; lat: number; lng: number; items: Complaint[] }[] };
     const buckets = new Map<string, Complaint[]>();
-    complaints.forEach((c) => {
+    validComplaints.forEach((c) => {
       const key = `${Math.round(c.latitude * 40)}_${Math.round(c.longitude * 40)}`;
       const arr = buckets.get(key) || [];
       arr.push(c);
@@ -129,7 +206,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       }
     });
     return { singles: s, clusters: cl };
-  }, [complaints, showClusters]);
+  }, [validComplaints, showClusters]);
 
   return (
     <div
@@ -154,15 +231,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
         {/* Heatmap density overlay */}
         {showHeatmap &&
-          complaints
+          validComplaints
             .filter((c) => c.status !== 'resolved' && c.status !== 'withdrawn')
             .map((c) => {
-              const color =
-                c.severity === 'critical'
-                  ? '#EF4444'
-                  : c.severity === 'high'
-                    ? '#F59E0B'
-                    : '#4F46E5';
+              const color = SEVERITY_META[c.severity]?.color || '#4F46E5';
               const radius = 380 + c.priority_score * 5 + c.confirmation_count * 45;
               return (
                 <React.Fragment key={`heat-${c.id}`}>
@@ -235,20 +307,37 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             (c.severity === 'critical' || c.priority_level === 'critical') &&
             c.status !== 'resolved' &&
             c.status !== 'withdrawn';
+          const sla = computeComplaintSla(c);
 
           return (
             <Marker
               key={c.id}
               position={[c.latitude, c.longitude]}
-              icon={createPinIcon(color, isCrit, selectedId === c.id, CATEGORY_SYMBOL[c.category] || '•')}
+              icon={createPinIcon(
+                color,
+                c.severity,
+                isCrit,
+                selectedId === c.id,
+                CATEGORY_SYMBOL[c.category] || '•',
+                sla.isOverdue && c.status !== 'resolved'
+              )}
               eventHandlers={{
                 click: () => onSelectComplaint?.(c),
               }}
             >
+              <Tooltip direction="top" offset={[0, -18]} opacity={0.96} className="cp-map-tooltip">
+                <div className="min-w-[140px] max-w-[220px]">
+                  <div className="font-mono text-[10px] font-bold text-indigo-300">{c.complaint_number}</div>
+                  <div className="font-semibold text-white truncate">{c.title}</div>
+                  <div className="text-[10px] text-slate-300">
+                    {SEVERITY_META[c.severity].label} · {c.locality}
+                  </div>
+                </div>
+              </Tooltip>
               <Popup>
                 <div className="w-64 overflow-hidden">
                   <div className="relative h-28 bg-slate-200 dark:bg-slate-800">
-                    <img
+                    <SafeImage
                       src={c.image_url}
                       alt={c.title}
                       className="h-full w-full object-cover"
@@ -314,6 +403,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         <div className="pointer-events-none absolute top-2.5 left-12 right-2.5 z-[400] flex justify-center">
           <span className="rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-medium text-white shadow-lg backdrop-blur text-center leading-tight">
             Click map to adjust pin
+          </span>
+        </div>
+      )}
+
+      {!pickerMode && missingCoordCount > 0 && (
+        <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400]">
+          <span className="rounded-full bg-slate-900/85 px-2.5 py-1 text-[10px] font-medium text-slate-100 shadow backdrop-blur">
+            {missingCoordCount} report{missingCoordCount === 1 ? '' : 's'} without GPS omitted
           </span>
         </div>
       )}

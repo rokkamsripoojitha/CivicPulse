@@ -10,6 +10,7 @@ import type {
   CivicAlert,
   CommunityConfirmation,
   Complaint,
+  ComplaintAssignment,
   ComplaintComment,
   ComplaintFeedback,
   ComplaintStatusHistory,
@@ -29,6 +30,7 @@ interface DataContextValue {
   departments: Department[];
   workers: Worker[];
   statusHistory: ComplaintStatusHistory[];
+  assignments: ComplaintAssignment[];
   confirmations: CommunityConfirmation[];
   resolutionEvidence: ResolutionEvidence[];
   resolutionReviews: ResolutionReview[];
@@ -129,26 +131,47 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   useEffect(() => {
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        void load();
+      }, 120);
+    };
+
     load();
 
+    // Always subscribe to local mutation notifications (ensures immediate UI updates in both Demo and Live Supabase modes)
+    const unsubLocal = subscribeDB(scheduleRefresh);
+
     if (isSupabaseDataConnected) {
-      if (!user) return;
+      if (!user) {
+        return () => {
+          if (refreshTimer) clearTimeout(refreshTimer);
+          unsubLocal();
+        };
+      }
       const liveRepo = getLiveDataRepository();
-      if (!liveRepo?.subscribeRealtime) return;
+      if (!liveRepo?.subscribeRealtime) {
+        return () => {
+          if (refreshTimer) clearTimeout(refreshTimer);
+          unsubLocal();
+        };
+      }
       setRealtimeConnected(true);
-      const unsub = liveRepo.subscribeRealtime(user, () => {
-        load();
-      });
+      const unsubRealtime = liveRepo.subscribeRealtime(user, scheduleRefresh);
       return () => {
+        if (refreshTimer) clearTimeout(refreshTimer);
         setRealtimeConnected(false);
-        unsub();
+        unsubRealtime();
+        unsubLocal();
       };
     }
 
-    const unsub = subscribeDB(() => {
-      load();
-    });
-    return unsub;
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      unsubLocal();
+    };
   }, [load, user]);
 
   const resetDemoData = useCallback(
@@ -172,6 +195,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         departments: snapshot?.departments ?? [],
         workers: snapshot?.workers ?? [],
         statusHistory: snapshot?.statusHistory ?? [],
+        assignments: snapshot?.assignments ?? [],
         confirmations: snapshot?.confirmations ?? [],
         resolutionEvidence: snapshot?.resolutionEvidence ?? [],
         resolutionReviews: snapshot?.resolutionReviews ?? [],

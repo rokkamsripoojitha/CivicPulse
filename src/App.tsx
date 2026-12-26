@@ -5,7 +5,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { DataProvider } from '@/contexts/DataContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
-import { ThemeProvider } from '@/contexts/ThemeContext';
+import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
 import { ROLE_HOME_ROUTE } from '@/lib/constants';
 import { supabaseConfigError } from '@/lib/supabase';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
@@ -78,6 +78,9 @@ const AnalyticsReportsPage = lazy(() =>
 const PublicAccountability = lazy(() =>
   import('@/pages/authority/PublicAccountability').then((m) => ({ default: m.PublicAccountability }))
 );
+const WardIntelligencePage = lazy(() =>
+  import('@/pages/authority/WardIntelligencePage').then((m) => ({ default: m.WardIntelligencePage }))
+);
 const AuthoritySettings = lazy(() =>
   import('@/pages/authority/AuthoritySettings').then((m) => ({ default: m.AuthoritySettings }))
 );
@@ -125,6 +128,21 @@ const RequireRole: React.FC<{ allow: UserRole[]; children: React.ReactNode }> = 
     return <Navigate to={ROLE_HOME_ROUTE[user.role]} replace />;
   }
   return <>{children}</>;
+};
+
+const ThemedToaster: React.FC = () => {
+  const { theme } = useTheme();
+  return (
+    <Toaster
+      theme={theme}
+      position="bottom-left"
+      richColors
+      closeButton
+      toastOptions={{
+        className: 'cp-toast',
+      }}
+    />
+  );
 };
 
 export function App() {
@@ -178,6 +196,7 @@ export function App() {
                         <Route path="complaints" element={<MyComplaintsPage />} />
                         <Route path="nearby" element={<NearbyIssuesPage />} />
                         <Route path="community" element={<CommunityPage />} />
+                        <Route path="accountability" element={<PublicAccountability />} />
                         <Route path="notifications" element={<CitizenNotifications />} />
                         <Route path="profile" element={<ProfileSettingsPage />} />
                       </Route>
@@ -199,6 +218,7 @@ export function App() {
                         <Route path="workers" element={<WorkerManagement />} />
                         <Route path="verification" element={<ResolutionVerification />} />
                         <Route path="analytics" element={<AnalyticsReportsPage />} />
+                        <Route path="wards" element={<WardIntelligencePage />} />
                         <Route path="accountability" element={<PublicAccountability />} />
                         <Route
                           path="settings"
@@ -227,7 +247,7 @@ export function App() {
                     </Routes>
                   </Suspense>
                 </BrowserRouter>
-                <Toaster position="bottom-left" richColors closeButton />
+                <ThemedToaster />
               </DataProvider>
             </AuthProvider>
           </LanguageProvider>

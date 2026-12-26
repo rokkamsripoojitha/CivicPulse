@@ -15,6 +15,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { reviewResolutionEvidence, scopeComplaintsForAuthority } from '@/services/dataStore';
 import { EmptyState } from '@/components/common/Controls';
 import { CategoryBadge } from '@/components/common/Badges';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Button, Card, Textarea } from '@/components/ui/primitives';
 import { cn, formatDateTime } from '@/lib/utils';
 
@@ -122,7 +123,7 @@ export const ResolutionVerification: React.FC = () => {
 
             return (
               <Card key={ev.id} className="overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-5 py-3.5 dark:border-[#1E2B4A] dark:bg-[#0B1228]">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
                       {cmp?.complaint_number || ev.complaint_id}
@@ -136,10 +137,10 @@ export const ResolutionVerification: React.FC = () => {
                     className={cn(
                       'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
                       ev.review_status === 'approved'
-                        ? 'bg-emerald-100 text-emerald-700'
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-[#10B981]/20 dark:text-[#34D399]'
                         : ev.review_status === 'rejected'
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-indigo-100 text-indigo-700'
+                          ? 'bg-red-100 text-red-700 dark:bg-[#E5484D]/20 dark:text-[#FCA5A5]'
+                          : 'bg-indigo-100 text-indigo-700 dark:bg-[#5145F5]/20 dark:text-[#A5B4FC]'
                     )}
                   >
                     {ev.review_status}
@@ -153,20 +154,22 @@ export const ResolutionVerification: React.FC = () => {
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         {t('ver.beforeLabel')}
                       </span>
-                      <img
+                      <SafeImage
                         src={ev.before_image_url}
                         alt="Before repair"
-                        className="mt-1.5 h-52 w-full rounded-xl object-cover border border-slate-200 dark:border-slate-700"
+                        expandable
+                        className="mt-1.5 h-52 w-full rounded-xl object-cover border border-slate-200 dark:border-[#1E2B4A]"
                       />
                     </div>
                     <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-[#10B981]">
                         {t('ver.afterLabel')}
                       </span>
-                      <img
+                      <SafeImage
                         src={ev.after_image_url}
                         alt="After repair"
-                        className="mt-1.5 h-52 w-full rounded-xl object-cover border-2 border-emerald-300 dark:border-emerald-700"
+                        expandable
+                        className="mt-1.5 h-52 w-full rounded-xl object-cover border-2 border-emerald-300 dark:border-[#10B981]/60"
                       />
                     </div>
                     <div className="col-span-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">

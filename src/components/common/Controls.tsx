@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, Moon, Sun, Info } from 'lucide-react';
+import { ChevronDown, Globe, Moon, Sun, Info } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -58,18 +58,28 @@ export const LanguageSwitcher: React.FC<{ className?: string; light?: boolean }>
         onChange={(e) => handleChange(e.target.value as SupportedLanguage)}
         aria-label={t('common.selectLanguage')}
         className={cn(
-          'h-9 rounded-lg border pl-8 pr-6 text-xs font-medium transition-colors cursor-pointer appearance-none',
+          'h-9 rounded-lg border pl-8 pr-7 text-xs font-medium transition-colors cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500/40',
           light
-            ? 'border-white/20 bg-white/10 text-white hover:bg-white/20 [&>option]:text-slate-900'
-            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+            ? 'border-white/25 bg-white/10 text-white hover:bg-white/20 [&>option]:bg-white [&>option]:text-slate-900 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100'
+            : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 [&>option]:bg-white [&>option]:text-slate-900 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100'
         )}
       >
         {(Object.keys(LANGUAGE_LABELS) as SupportedLanguage[]).map((code) => (
-          <option key={code} value={code}>
+          <option
+            key={code}
+            value={code}
+            className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+          >
             {LANGUAGE_LABELS[code].native}
           </option>
         ))}
       </select>
+      <ChevronDown
+        className={cn(
+          'w-3.5 h-3.5 absolute right-2 pointer-events-none',
+          light ? 'text-indigo-200' : 'text-slate-500 dark:text-slate-400'
+        )}
+      />
     </div>
   );
 };

@@ -15,12 +15,12 @@ export const WorkerLayout: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950">
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6 dark:border-slate-800 dark:bg-slate-900">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#080D20]">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6 dark:border-[#1E2B4A] dark:bg-[#111A30]">
         <div className="flex items-center gap-3">
           <BrandLogo />
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
-            <HardHat className="w-3 h-3" /> {t('nav.fieldPortal')}
+          <span className="hidden sm:inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:border-[#F59E0B]/30 dark:bg-[#F59E0B]/15 dark:text-[#FCD34D]">
+            <HardHat className="w-3 h-3 shrink-0" /> {t('nav.fieldPortal')}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -49,7 +49,7 @@ export const WorkerLayout: React.FC = () => {
           </button>
         </div>
       </header>
-      <main className="flex-1 mx-auto w-full max-w-5xl p-4 sm:p-6">
+      <main className="flex-1 mx-auto w-full max-w-6xl p-4 sm:p-6">
         <Outlet />
       </main>
       <AssistantPanel />

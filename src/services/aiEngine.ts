@@ -939,12 +939,18 @@ export async function verifyResolutionImages(params: {
  * Predictive Civic Intelligence — transparent statistical hotspot clustering
  */
 export function computePredictiveHotspots(complaints: Complaint[]): HotspotCluster[] {
-  const activeOrRecent = complaints.filter((c) => c.status !== 'withdrawn' && c.status !== 'rejected');
-  if (activeOrRecent.length === 0) return [];
+  const valid = complaints.filter((c) => c.status !== 'withdrawn' && c.status !== 'rejected');
+  if (valid.length === 0) return [];
 
+  // Track flagged duplicate counts separately so duplicates never inflate genuine recurrence patterns
+  const duplicateCounts = new Map<string, number>();
   const groups = new Map<string, Complaint[]>();
-  for (const c of activeOrRecent) {
+  for (const c of valid) {
     const key = `${c.locality}::${c.category}`;
+    if (c.is_duplicate_flagged) {
+      duplicateCounts.set(key, (duplicateCounts.get(key) || 0) + 1);
+      continue;
+    }
     const list = groups.get(key) || [];
     list.push(c);
     groups.set(key, list);
@@ -956,10 +962,21 @@ export function computePredictiveHotspots(complaints: Complaint[]): HotspotClust
   groups.forEach((items, key) => {
     const [locality, category] = key.split('::') as [string, IssueCategory];
     const unresolved = items.filter((i) => i.status !== 'resolved').length;
+    const resolvedCount = items.length - unresolved;
+    const excludedDuplicateCount = duplicateCounts.get(key) || 0;
     const avgSev =
       items.reduce((sum, i) => sum + SEVERITY_META[i.severity].weight, 0) / items.length;
     const centerLat = items.reduce((s, i) => s + i.latitude, 0) / items.length;
     const centerLng = items.reduce((s, i) => s + i.longitude, 0) / items.length;
+
+    const sortedDates = items
+      .map((i) => new Date(i.created_at).getTime())
+      .filter((t) => Number.isFinite(t))
+      .sort((a, b) => a - b);
+    const firstReportedAt = sortedDates.length ? new Date(sortedDates[0]).toISOString() : undefined;
+    const latestReportedAt = sortedDates.length
+      ? new Date(sortedDates[sortedDates.length - 1]).toISOString()
+      : undefined;
 
     const recent14d = items.filter((i) => now - new Date(i.created_at).getTime() <= 14 * 86400000).length;
     const older = items.length - recent14d;
@@ -981,6 +998,7 @@ export function computePredictiveHotspots(complaints: Complaint[]): HotspotClust
     };
 
     const locMeta = HYDERABAD_LOCALITIES.find((l) => l.name === locality);
+    const hasDemo = items.some((i) => i.is_demo);
 
     clusters.push({
       id: key,
@@ -990,11 +1008,16 @@ export function computePredictiveHotspots(complaints: Complaint[]): HotspotClust
       category,
       complaintCount: items.length,
       unresolvedCount: unresolved,
+      resolvedCount,
+      excludedDuplicateCount,
+      firstReportedAt,
+      latestReportedAt,
+      relatedComplaintIds: items.map((i) => i.id),
       avgSeverityScore: Math.round(avgSev),
       recurrenceRisk,
       trend,
       recommendation: `${recs[category]}${locMeta ? ` Prioritize stretch ${locMeta.sensitiveLandmark.toLowerCase()}.` : ''}`,
-      basisNote: `Based on ${items.length} demo report${items.length === 1 ? '' : 's'} (${recent14d} in last 14 days). Statistical trend indicator — not a guaranteed forecast.`,
+      basisNote: `Derived from ${items.length} ${hasDemo ? 'demo ' : ''}distinct report${items.length === 1 ? '' : 's'} (${recent14d} in last 14 days${excludedDuplicateCount > 0 ? `, ${excludedDuplicateCount} flagged duplicate${excludedDuplicateCount === 1 ? '' : 's'} excluded` : ''}). Rule-based historical pattern summary — not a predictive ML forecast.`,
     });
   });
 

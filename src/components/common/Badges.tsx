@@ -17,10 +17,12 @@ import {
   Undo2,
   Wrench,
   ShieldCheck,
+  Flame,
 } from 'lucide-react';
 import { CATEGORY_MAP, SEVERITY_META, STATUS_META } from '@/lib/constants';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
+import type { SlaStatus } from '@/lib/sla';
 import type { ComplaintStatus, IssueCategory, IssueSeverity, PriorityLevel } from '@/types/database';
 
 export const CategoryIcon: React.FC<{ category: IssueCategory; className?: string }> = ({
@@ -150,6 +152,70 @@ export const PriorityBadge: React.FC<{
     >
       <span className="font-bold">{score}</span>
       <span className="opacity-65 text-[10px]">/100</span>
+    </span>
+  );
+};
+
+export const SlaBadge: React.FC<{
+  status: SlaStatus;
+  countdownLabel?: string;
+  compact?: boolean;
+  className?: string;
+}> = ({ status, countdownLabel, compact = false, className }) => {
+  const { t } = useLanguage();
+  const styles: Record<SlaStatus, string> = {
+    on_track:
+      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
+    at_risk:
+      'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
+    overdue:
+      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-[#E5484D]/15 dark:text-[#FCA5A5] dark:border-[#E5484D]/35',
+    escalated:
+      'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-200 dark:border-purple-400/35',
+    met:
+      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-[#10B981]/15 dark:text-[#34D399] dark:border-[#10B981]/35',
+    closed:
+      'bg-slate-100 text-slate-600 border-slate-200 dark:bg-[#16213D] dark:text-[#A1AFC5] dark:border-[#1E2B4A]',
+  };
+  const labels: Record<SlaStatus, string> = {
+    on_track: t('sla.onTrack'),
+    at_risk: t('sla.atRisk'),
+    overdue: t('sla.overdue'),
+    escalated: t('sla.escalated'),
+    met: t('sla.met'),
+    closed: t('sla.closed'),
+  };
+  const localizeCountdown = (raw?: string) => {
+    if (!raw) return '';
+    if (raw === 'Closed') return t('sla.closed');
+    if (raw === 'SLA met') return t('sla.met');
+    if (raw === 'Resolved late') return t('sla.resolvedLate');
+    if (raw.startsWith('Overdue ')) return t('sla.overdueBy', { span: raw.replace('Overdue ', '') });
+    if (raw.endsWith(' left')) return t('sla.timeLeft', { span: raw.replace(' left', '') });
+    return raw;
+  };
+  const Icon =
+    status === 'escalated'
+      ? Flame
+      : status === 'overdue'
+        ? AlertTriangle
+        : status === 'at_risk'
+          ? Clock
+          : CheckCircle2;
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap tabular-nums',
+        styles[status],
+        className
+      )}
+    >
+      <Icon className="w-3 h-3 shrink-0" />
+      <span>{labels[status]}</span>
+      {!compact && countdownLabel && status !== 'closed' && status !== 'met' && (
+        <span className="opacity-80 font-normal">· {localizeCountdown(countdownLabel)}</span>
+      )}
     </span>
   );
 };

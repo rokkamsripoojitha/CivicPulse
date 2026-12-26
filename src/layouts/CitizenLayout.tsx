@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   PlusCircle,
+  Scale,
   Search,
   Settings,
   Users,
@@ -38,6 +39,7 @@ export const CitizenLayout: React.FC = () => {
     { to: '/citizen/complaints', label: t('nav.myComplaints'), icon: FileText },
     { to: '/citizen/nearby', label: t('nav.nearbyIssues'), icon: Compass },
     { to: '/citizen/community', label: t('nav.community'), icon: Users },
+    { to: '/citizen/accountability', label: t('nav.transparency'), icon: Scale },
     { to: '/citizen/notifications', label: t('nav.notifications'), icon: Bell, badge: unreadCount },
     { to: '/citizen/profile', label: t('nav.profileSettings'), icon: Settings },
   ];
@@ -48,9 +50,9 @@ export const CitizenLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950">
-      {/* Top Navy Header (inspired by Citizen mockup #1) */}
-      <header className="sticky top-0 z-30 h-16 bg-[#0F2547] text-white shadow-md dark:bg-slate-900 dark:border-b dark:border-slate-800">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#080D20]">
+      {/* Top Navy Header */}
+      <header className="sticky top-0 z-30 h-16 bg-[#0F2547] text-white shadow-md dark:bg-[#111A30] dark:border-b dark:border-[#1E2B4A]">
         <div className="mx-auto flex h-full items-center justify-between gap-3 px-4 lg:px-5">
           <div className="flex items-center gap-3">
             <button
@@ -117,11 +119,11 @@ export const CitizenLayout: React.FC = () => {
 
       <div className="flex flex-1 min-h-0">
         {/* Desktop left rail */}
-        <aside className="hidden lg:flex w-58 shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+        <aside className="hidden lg:flex w-58 shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-3 dark:border-[#1E2B4A] dark:bg-[#111A30]">
           <div className="space-y-1">
             <NavLink
               to="/citizen/report"
-              className="mb-3 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/25 hover:bg-indigo-700 transition-colors"
+              className="mb-3 flex items-center justify-center gap-2 rounded-xl bg-[#5145F5] px-3 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#5145F5]/25 hover:bg-[#4338CA] transition-colors"
             >
               <PlusCircle className="w-4 h-4" />
               {t('nav.reportIssue')}
@@ -253,7 +255,7 @@ export const CitizenLayout: React.FC = () => {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 backdrop-blur py-1.5 px-2 lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
+        className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 backdrop-blur py-1.5 px-2 lg:hidden dark:border-[#1E2B4A] dark:bg-[#111A30]/95"
       >
         {[
           { to: '/citizen', label: t('nav.dashboard'), icon: LayoutDashboard, end: true },
